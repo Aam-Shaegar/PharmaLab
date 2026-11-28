@@ -4,10 +4,10 @@ PharmaLab готовит экспериментальные данные для 
 
 ## Воспроизведение
 
-Команды выполняются из корня репозитория.
+Проверено на Python 3.12 и 3.14. Команды выполняются из корня репозитория.
 
 ```sh
-python3.14 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python scripts/fetch_data.py
