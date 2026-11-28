@@ -1,0 +1,13 @@
+{
+  "dataset": "AqSolDB",
+  "version": "1.0",
+  "doi": "10.7910/DVN/OVHAW8",
+  "license": "CC0-1.0",
+  "filename": "curated-solubility-dataset.csv",
+  "download_url": "https://dataverse.harvard.edu/api/access/datafile/3407241?format=original",
+  "expected_rows": 9982,
+  "expected_columns": 26,
+  "size_bytes": 3750208,
+  "sha256": "7c47e021d03a5720f53cfddb7aef90c8911ea276a36306c839798733d8630332",
+  "downloaded_at": "2026-11-28T14:23:29Z"
+}
