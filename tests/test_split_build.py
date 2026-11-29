@@ -68,6 +68,16 @@ def test_split_rejects_changed_input_before_grouping(project):
         read_inputs(processed)
 
 
+def test_cold_rebuild_recovers_corrupt_scaffolds_without_changing_test(project):
+    original = build_splits(project, initialize_lock=True)
+    metadata = project / "data" / "processed" / "scaffold_metadata.csv"
+    with metadata.open("ab") as stream:
+        stream.write(b"\n")
+    with pytest.raises(ValueError, match="scaffold_metadata.csv"):
+        build_splits(project)
+    assert build_splits(project, rebuild_scaffolds=True) == original
+
+
 def test_grouping_failure_preserves_source_row_for_diagnosis(project):
     processed = project / "data" / "processed"
     clean = pd.read_csv(processed / "clean_dataset.csv")
