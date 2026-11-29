@@ -1,0 +1,75 @@
+from rdkit import Chem
+from rdkit.Chem.MolStandardize import rdMolStandardize
+from rdkit.Chem.Scaffolds import MurckoScaffold
+
+from .molecules import canonical_smiles, parse_smiles
+
+
+MAX_TAUTOMERS = 14000
+MAX_TRANSFORMS = 200000
+
+
+def _scaffold_smiles(scaffold: Chem.Mol) -> str:
+    return Chem.MolToSmiles(scaffold, canonical=True, isomericSmiles=False)
+
+
+def get_murcko_scaffold(smiles: str) -> str:
+    return _scaffold_smiles(MurckoScaffold.GetScaffoldForMol(parse_smiles(smiles)))
+
+
+def _generic(scaffold: Chem.Mol) -> str:
+    if not scaffold.GetNumAtoms():
+        return ""
+    return _scaffold_smiles(MurckoScaffold.MakeScaffoldGeneric(scaffold))
+
+
+def get_generic_scaffold(smiles: str) -> str:
+    return _generic(MurckoScaffold.GetScaffoldForMol(parse_smiles(smiles)))
+
+
+def _grouping_parent(mol: Chem.Mol) -> tuple[str, int, bool]:
+    parent = rdMolStandardize.ChargeParent(Chem.Mol(mol))
+    if not parent.GetNumAtoms():
+        raise ValueError("Пустая родительская структура")
+    Chem.RemoveStereochemistry(parent)
+    for atom in parent.GetAtoms():
+        atom.SetIsotope(0)
+    parent = Chem.RemoveHs(parent)
+    enumerator = rdMolStandardize.TautomerEnumerator()
+    enumerator.SetMaxTautomers(MAX_TAUTOMERS)
+    enumerator.SetMaxTransforms(MAX_TRANSFORMS)
+    forms = enumerator.Enumerate(parent)
+    if forms.status != rdMolStandardize.TautomerEnumeratorStatus.Completed:
+        raise ValueError(f"Перечисление таутомеров прервано: {forms.status}, найдено {len(forms)}")
+    best = enumerator.PickCanonical(forms)
+    invalid = Chem.SanitizeMol(best, catchErrors=True) != Chem.SanitizeFlags.SANITIZE_NONE
+    if invalid:
+        valid = [form for form in forms if Chem.SanitizeMol(form, catchErrors=True) == Chem.SanitizeFlags.SANITIZE_NONE]
+        if not valid:
+            raise ValueError("Среди перечисленных таутомеров нет валидной родительской формы")
+        best = enumerator.PickCanonical(valid)
+    return canonical_smiles(parse_smiles(canonical_smiles(best))), len(forms), invalid
+
+
+def get_grouping_parent(smiles: str) -> str:
+    parent, _, _ = _grouping_parent(parse_smiles(smiles))
+    return parent
+
+
+def inspect_scaffold(smiles: str) -> dict:
+    mol = parse_smiles(smiles)
+    scaffold = MurckoScaffold.GetScaffoldForMol(mol)
+    murcko = _scaffold_smiles(scaffold)
+    parent, tautomer_count, top_invalid = _grouping_parent(mol)
+    parent_scaffold = get_murcko_scaffold(parent)
+    return {
+        "canonical_smiles": canonical_smiles(mol),
+        "murcko_scaffold": murcko,
+        "generic_scaffold": _generic(scaffold),
+        "grouping_parent": parent,
+        "parent_scaffold": parent_scaffold,
+        "is_acyclic": not murcko,
+        "parent_is_acyclic": not parent_scaffold,
+        "parent_tautomer_count": tautomer_count,
+        "parent_top_tautomer_invalid": top_invalid,
+    }
