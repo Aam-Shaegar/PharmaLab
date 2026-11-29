@@ -1,3 +1,5 @@
+from itertools import batched
+
 from rdkit import Chem
 from rdkit.Chem.MolStandardize import rdMolStandardize
 from rdkit.Chem.Scaffolds import MurckoScaffold
@@ -27,6 +29,16 @@ def get_generic_scaffold(smiles: str) -> str:
     return _generic(MurckoScaffold.GetScaffoldForMol(parse_smiles(smiles)))
 
 
+def _pick_valid_tautomer(enumerator, forms) -> Chem.Mol:
+    valid = (form for form in forms if Chem.SanitizeMol(form, catchErrors=True) == Chem.SanitizeFlags.SANITIZE_NONE)
+    best = None
+    for batch in batched(valid, 64):
+        best = enumerator.PickCanonical(batch if best is None else (*batch, best))
+    if best is None:
+        raise ValueError("Среди перечисленных таутомеров нет валидной родительской формы")
+    return best
+
+
 def _grouping_parent(mol: Chem.Mol) -> tuple[str, int, bool]:
     parent = rdMolStandardize.ChargeParent(Chem.Mol(mol))
     if not parent.GetNumAtoms():
@@ -44,10 +56,7 @@ def _grouping_parent(mol: Chem.Mol) -> tuple[str, int, bool]:
     best = enumerator.PickCanonical(forms)
     invalid = Chem.SanitizeMol(best, catchErrors=True) != Chem.SanitizeFlags.SANITIZE_NONE
     if invalid:
-        valid = [form for form in forms if Chem.SanitizeMol(form, catchErrors=True) == Chem.SanitizeFlags.SANITIZE_NONE]
-        if not valid:
-            raise ValueError("Среди перечисленных таутомеров нет валидной родительской формы")
-        best = enumerator.PickCanonical(valid)
+        best = _pick_valid_tautomer(enumerator, forms)
     return canonical_smiles(parse_smiles(canonical_smiles(best))), len(forms), invalid
 
 

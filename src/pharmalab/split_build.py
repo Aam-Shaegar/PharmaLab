@@ -13,7 +13,16 @@ from .schema import PROJECT_ROOT
 from .split import METHODS, SPLIT_NAMES, grouped_random_split, scaffold_split
 from .split_files import read_feature_arrays, sha256_path, verified_file
 from .split_report import write_split_report
-from .structural_groups import ScaffoldMetadataError, build_structural_groups
+from .structural_groups import ScaffoldMetadataError, build_structural_groups, group_scaffold_metadata
+
+
+_CONFIG_FIELDS = {
+    "split_version", "primary_method", "reference_method", "train_ratio", "validation_ratio", "test_ratio",
+    "random_seed", "max_ratio_deviation", "scaffold_include_chirality", "group_by_parent",
+    "group_by_parent_scaffold", "canonicalize_parent_tautomers", "acyclic_similarity_threshold",
+    "similarity_fingerprint_radius", "similarity_fingerprint_size", "similarity_fingerprint_include_chirality",
+    "allow_group_overlap", "allow_target_based_assignment",
+}
 
 
 def read_inputs(processed: Path) -> tuple[pd.DataFrame, dict[str, np.ndarray], dict[str, str]]:
@@ -58,12 +67,26 @@ def _check_frozen_ids(path: Path, hashes: dict, initialize: bool) -> dict:
     return indices
 
 
+def _saved_scaffolds(processed: Path, signature: dict) -> pd.DataFrame | None:
+    manifest = processed / "splits" / METHODS[0] / "manifest.json"
+    path = processed / "scaffold_metadata.csv"
+    if not manifest.exists() or not path.exists():
+        return None
+    previous = json.loads(manifest.read_bytes())
+    if any(previous.get(key) != value for key, value in signature.items()):
+        return None
+    with verified_file(path, previous["scaffold_metadata_sha256"]) as stream:
+        return pd.read_csv(stream, keep_default_na=False)
+
+
 def build_splits(
-    root: Path = PROJECT_ROOT, *, initialize_lock: bool = False,
+    root: Path = PROJECT_ROOT, *, initialize_lock: bool = False, rebuild_scaffolds: bool = False,
 ) -> dict[str, dict]:
     config_dir = root / "configs"
     config_bytes = (config_dir / "split.json").read_bytes()
     config = json.loads(config_bytes)
+    if not isinstance(config, dict) or set(config) != _CONFIG_FIELDS:
+        raise ValueError("Набор полей split.json расходится со схемой протокола 1.0")
     if (config["split_version"] != "1.0" or (config["primary_method"], config["reference_method"]) != METHODS
             or config["allow_group_overlap"] is not False or config["allow_target_based_assignment"] is not False):
         raise ValueError("Конфигурация расходится с протоколами разбиения версии 1.0")
@@ -71,9 +94,19 @@ def build_splits(
     directory = root / "reports" / "split"
     directory.mkdir(parents=True, exist_ok=True)
     molecules, arrays, inputs = read_inputs(processed)
+    signature = {
+        "split_version": config["split_version"],
+        "dataset_sha256": inputs["clean_dataset.csv"],
+        "config_sha256": hashlib.sha256(config_bytes).hexdigest(),
+        "rdkit_version": rdBase.rdkitVersion,
+        "max_tautomers": MAX_TAUTOMERS,
+        "max_tautomer_transforms": MAX_TRANSFORMS,
+    }
     error_file = directory / "grouping_error.json"
+    previous = None if rebuild_scaffolds else _saved_scaffolds(processed, signature)
     try:
-        metadata = build_structural_groups(molecules, config)
+        metadata = (build_structural_groups(molecules, config) if previous is None
+                    else group_scaffold_metadata(previous, config))
     except ScaffoldMetadataError as exc:
         _write_json(error_file, {"row_id": exc.row_id, "canonical_smiles": exc.smiles, "error": str(exc)})
         raise
@@ -93,6 +126,8 @@ def build_splits(
         data, reports = Path(data_tmp), Path(report_tmp)
         metadata.to_csv(data / "scaffold_metadata.csv", index=False)
         metadata[group_columns].to_csv(data / "structural_groups.csv", index=False)
+        group_hash = sha256_path(data / "structural_groups.csv")
+        metadata_hash = sha256_path(data / "scaffold_metadata.csv")
         hashes = {method: _write_assignments(data / method, frame) for method, frame in assignments.items()}
         lock_path = config_dir / "hybrid_scaffold_ids.json"
         frozen = _check_frozen_ids(lock_path, hashes[METHODS[0]], initialize_lock)
@@ -102,13 +137,12 @@ def build_splits(
             audit = audits[method]
             counts = frame["split"].value_counts()
             manifest = {
-                "split_version": config["split_version"],
+                **signature,
                 "method": method,
                 "random_seed": config["random_seed"],
-                "dataset_sha256": inputs["clean_dataset.csv"],
                 "features_sha256": inputs["features.npz"],
-                "config_sha256": hashlib.sha256(config_bytes).hexdigest(),
-                "rdkit_version": rdBase.rdkitVersion,
+                "scaffold_metadata_sha256": metadata_hash,
+                "structural_groups_sha256": group_hash,
                 "numpy_version": np.__version__,
                 "total_rows": len(frame),
                 **{f"{name}_rows": int(counts[name]) for name in SPLIT_NAMES},
@@ -116,8 +150,6 @@ def build_splits(
                 "parent_groups": metadata["parent_group_id"].nunique(),
                 "unique_scaffolds": metadata.loc[~metadata["is_acyclic"], "murcko_scaffold"].nunique(),
                 "acyclic_similarity_threshold": threshold,
-                "max_tautomers": MAX_TAUTOMERS,
-                "max_tautomer_transforms": MAX_TRANSFORMS,
                 "largest_tautomer_set": int(metadata["parent_tautomer_count"].max()),
                 "parents_requiring_valid_candidate": int(metadata["parent_top_tautomer_invalid"].sum()),
                 **{k: audit[k] for k in ("row_overlap", "parent_overlap", "scaffold_overlap",

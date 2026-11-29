@@ -1,7 +1,10 @@
 import pytest
 from rdkit import Chem
+from rdkit.Chem.MolStandardize import rdMolStandardize
 
-from pharmalab.scaffolds import get_generic_scaffold, get_grouping_parent, get_murcko_scaffold, inspect_scaffold
+from pharmalab.scaffolds import (
+    _pick_valid_tautomer, get_generic_scaffold, get_grouping_parent, get_murcko_scaffold, inspect_scaffold,
+)
 
 
 @pytest.mark.parametrize(("smiles", "murcko", "generic"), [
@@ -36,6 +39,16 @@ def test_selected_parent_has_valid_valence():
     assert Chem.MolFromSmiles(inspected["grouping_parent"]) is not None
     assert inspected["parent_tautomer_count"] == 2
     assert inspected["parent_top_tautomer_invalid"]
+
+
+def test_filtered_selection_matches_native_tie_break_across_batches():
+    enumerator = rdMolStandardize.TautomerEnumerator()
+    forms = enumerator.Enumerate(Chem.MolFromSmiles("Fc1cc2[nH]cnc2cc1"))
+    assert len(forms) == 2 and enumerator.ScoreTautomer(forms[0]) == enumerator.ScoreTautomer(forms[1])
+    expected = Chem.MolToSmiles(enumerator.PickCanonical(forms))
+    later, earlier = sorted(forms, key=Chem.MolToSmiles, reverse=True)
+    sample = [later] * 65 + [earlier] * 2
+    assert Chem.MolToSmiles(_pick_valid_tautomer(enumerator, sample)) == expected
 
 
 def test_incomplete_enumeration_stops_parent_selection(monkeypatch):

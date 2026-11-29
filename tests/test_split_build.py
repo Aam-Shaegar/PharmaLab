@@ -39,6 +39,7 @@ def test_build_verifies_frozen_indices_and_reproduces_both_protocols(project):
     lock = project / "configs" / "hybrid_scaffold_ids.json"
     manifests = build_splits(project, initialize_lock=True)
     assert build_splits(project) == manifests
+    assert build_splits(project, rebuild_scaffolds=True) == manifests
     clean = pd.read_csv(processed / "clean_dataset.csv").set_index("row_id")
     frozen = json.loads(lock.read_bytes())
     for method in METHODS:

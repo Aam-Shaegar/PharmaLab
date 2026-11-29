@@ -37,6 +37,14 @@ def test_parent_and_raw_scaffolds_link_across_components():
     assert groups.at[10, "structural_group_id"] == groups.at[8, "structural_group_id"]
 
 
+def test_parent_scaffold_links_distinct_parents_and_distinct_source_scaffolds():
+    rows = structures(["Cc1ccccc1.c1ccncc1", "Oc1ccccc1"], [19, 7])
+    groups = build_structural_groups(rows, _CONFIG)
+    assert groups["grouping_parent"].nunique() == groups["murcko_scaffold"].nunique() == 2
+    assert groups["parent_scaffold"].tolist() == ["c1ccccc1", "c1ccccc1"]
+    assert groups["structural_group_id"].tolist() == [7, 7]
+
+
 def test_source_order_and_target_values_do_not_affect_group_ids():
     rows = structures(["CC(=O)O", "CC(=O)[O-].[Na+]", "C1CCCCC1", "CCC"], [91, 7, 30, 22])
     first = build_structural_groups(rows.assign(Solubility=[1, 2, 3, 4]), _CONFIG)
@@ -46,9 +54,10 @@ def test_source_order_and_target_values_do_not_affect_group_ids():
 
 
 def test_acyclic_similarity_includes_the_exact_threshold():
-    parents = ["CCCC", "CCCCC"]
+    parents = ["CCCCC(C)C", "CCCCCC(C)C"]
     fp = [grouping_fingerprint(s) for s in parents]
     boundary = DataStructs.TanimotoSimilarity(*fp)
+    assert boundary == 0.8
     rows = structures(parents, [70, 3]).assign(grouping_parent=parents, parent_is_acyclic=True)
     assert cluster_acyclic_molecules(rows, boundary) == [[3, 70]]
     assert cluster_acyclic_molecules(rows, boundary + 1e-8) == [[3], [70]]

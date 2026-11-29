@@ -74,11 +74,15 @@ def cluster_acyclic_molecules(df: pd.DataFrame, threshold: float = 0.8) -> list[
 
 
 def build_structural_groups(df: pd.DataFrame, config: dict) -> pd.DataFrame:
+    return group_scaffold_metadata(build_scaffold_metadata(df), config)
+
+
+def group_scaffold_metadata(metadata: pd.DataFrame, config: dict) -> pd.DataFrame:
     for key, expected in _GROUPING_POLICY.items():
         value = config.get(key, expected)
         if type(value) is not type(expected) or value != expected:
             raise ValueError(f"Политика группировки требует {key}={expected!r}")
-    metadata = build_scaffold_metadata(df)
+    metadata = metadata.loc[:, ["row_id", *_CHEMISTRY]].sort_values("row_id", ignore_index=True)
     groups = UnionFind(len(metadata))
     for field in ("grouping_parent", "murcko_scaffold", "parent_scaffold"):
         seen = {}
