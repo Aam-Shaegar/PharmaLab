@@ -5,8 +5,8 @@ from rdkit.Chem.Scaffolds import MurckoScaffold
 from .molecules import canonical_smiles, parse_smiles
 
 
-MAX_TAUTOMERS = 14000
-MAX_TRANSFORMS = 200000
+MAX_TAUTOMERS = 40000
+MAX_TRANSFORMS = 500000
 
 
 def _scaffold_smiles(scaffold: Chem.Mol) -> str:

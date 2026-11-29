@@ -28,4 +28,13 @@ dist/
 !/data/raw/
 /data/raw/*
 !/data/raw/manifest.json
+!/data/processed/
+/data/processed/*
+!/data/processed/splits/
+/data/processed/splits/*
+!/data/processed/splits/hybrid_scaffold/
+/data/processed/splits/hybrid_scaffold/*
+!/data/processed/splits/hybrid_scaffold/train_ids.npy
+!/data/processed/splits/hybrid_scaffold/validation_ids.npy
+!/data/processed/splits/hybrid_scaffold/test_ids.npy
 /reports/
