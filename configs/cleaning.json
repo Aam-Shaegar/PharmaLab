@@ -1,0 +1,20 @@
+{
+  "policy_version": "1.0",
+  "canonicalize": true,
+  "preserve_stereochemistry": true,
+  "preserve_isotopes": true,
+  "remove_salts": false,
+  "remove_fragments": false,
+  "neutralize_charges": false,
+  "canonicalize_tautomers": false,
+  "remove_invalid_smiles": true,
+  "remove_invalid_targets": true,
+  "remove_dummy_atoms": true,
+  "remove_duplicate_molecules": true,
+  "duplicate_target_tolerance": 0.01,
+  "conflicting_duplicates_policy": "quarantine",
+  "remove_statistical_outliers": false,
+  "remove_low_reliability_groups": false,
+  "impute_missing_targets": false,
+  "impute_missing_features": false
+}
