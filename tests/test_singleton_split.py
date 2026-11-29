@@ -10,7 +10,7 @@ from pharmalab.dataset import load_split
 from pharmalab.features import FEATURE_NAMES
 from pharmalab.scaffolds import get_generic_scaffold, get_murcko_scaffold
 from pharmalab.schema import PROJECT_ROOT
-from pharmalab.split import METHODS
+from pharmalab.split import METHODS, SPLIT_NAMES
 from pharmalab.split_build import build_splits
 from pharmalab.split_files import sha256_path
 
@@ -95,6 +95,19 @@ def test_singleton_binding_requires_all_three_source_fields(tmp_path, monkeypatc
     assert not (tmp_path / "configs" / "hybrid_scaffold_ids.json").exists()
 
 
+def test_policy_rejects_a_second_exception_even_with_matching_identity(tmp_path):
+    data = make_project(tmp_path)
+    path = tmp_path / "configs" / "split.json"
+    config = json.loads(path.read_bytes())
+    config["singleton_exceptions"].append({
+        "row_id": 26, "id": "sample-3", "canonical_smiles_sha256": hashlib.sha256(b"CC(C)=O").hexdigest(),
+    })
+    path.write_text(json.dumps(config))
+    with pytest.raises(ValueError, match="одно явно зарегистрированное исключение"):
+        build_splits(tmp_path, initialize_lock=True)
+    assert not (data / "splits").exists()
+
+
 @pytest.mark.parametrize("collision", ["raw_scaffold", "parent_core"])
 def test_structural_collision_stops_publication(tmp_path, collision):
     if collision == "raw_scaffold":
@@ -125,3 +138,20 @@ def test_another_unfinished_enumeration_preserves_previously_published_indices(t
     error = json.loads((tmp_path / "reports" / "split" / "grouping_error.json").read_bytes())
     assert error["row_id"] == 26
     assert error["canonical_smiles"] == "CC(C)=O"
+
+
+def test_frozen_aqsoldb_indices_match_lock_and_cover_all_clean_records():
+    directory = PROJECT_ROOT / "data" / "processed" / "splits" / "hybrid_scaffold"
+    manifest = json.loads((PROJECT_ROOT / "configs" / "hybrid_scaffold_ids.json").read_bytes())
+    assert set(manifest) == {f"{split}_ids.npy" for split in SPLIT_NAMES}
+    parts = []
+    for split in SPLIT_NAMES:
+        path = directory / f"{split}_ids.npy"
+        assert sha256_path(path) == manifest[path.name]
+        ids = np.load(path, allow_pickle=False)
+        assert ids.dtype == np.int64 and ids.ndim == 1 and len(ids) > 0
+        assert np.all(ids[1:] > ids[:-1])
+        parts.append(ids)
+    assert [len(ids) for ids in parts] == [7984, 998, 998]
+    np.testing.assert_array_equal(np.sort(np.concatenate(parts)), np.delete(np.arange(9982), [4792, 5043]))
+    assert 1376 in parts[2]

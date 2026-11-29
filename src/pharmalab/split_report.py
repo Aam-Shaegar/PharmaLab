@@ -35,6 +35,7 @@ def _parent_counts(data: pd.DataFrame) -> dict:
     return {
         "completed_parent_rows": len(known),
         "unresolved_parent_rows": len(data) - len(known),
+        "completed_parent_fraction": len(known) / len(data),
         "unique_parents": known["grouping_parent"].nunique(),
         "acyclic_parent_rows": int(known["parent_is_acyclic"].sum()),
         "acyclic_parent_fraction_of_completed": float(known["parent_is_acyclic"].mean()) if len(known) else None,
@@ -202,16 +203,25 @@ def _conclusions(group_info: dict, audits: dict, stats: pd.DataFrame, evidence: 
     d = group_info["largest_group_details"]
     lines = [
         "# Структурная независимость выборок", "",
-        f"Из {group_info['total_molecules']} молекул получено {group_info['structural_groups']} структурных групп. "
-        f"Одна молекула входит в каждую из {group_info['singleton_groups']} одиночных групп. "
-        f"Крупнейшая группа объединяет {group_info['largest_group']} записей "
-        f"({group_info['largest_group_fraction']:.2%}) и {d['unique_parents']} родительских структур.",
+        f"Молекул в наборе — {group_info['total_molecules']}, структурных групп — {group_info['structural_groups']}. "
+        f"По одной молекуле содержат {group_info['singleton_groups']} групп. "
+        f"В крупнейшую группу вошло {group_info['largest_group_fraction']:.2%} набора "
+        f"(записей — {group_info['largest_group']}, родительских структур — {d['unique_parents']}).",
     ]
+    if d["most_frequent_scaffold"]:
+        lines.append(f"Число записей с исходным каркасом `{d['most_frequent_scaffold']}` "
+                     f"в этой группе — {d['most_frequent_scaffold_rows']}.")
+    if d["most_frequent_parent_scaffold"]:
+        lines.append(f"На самый частый родительский каркас `{d['most_frequent_parent_scaffold']}` "
+                     f"приходится {d['most_frequent_parent_scaffold_rows']} записей. "
+                     f"Совпадения доминирующих каркасов объясняют связность как минимум "
+                     f"{d['rows_linked_by_dominant_scaffolds']} записей.")
+    lines.append(f"Число родителей, представленных несколькими исходными химическими формами, "
+                 f"— {d['parents_with_multiple_forms']}. Ациклических родителей в группе — {d['acyclic_parents']}.")
     lines.extend(["", f"Канонический таутомер родительской формы установлен для "
                   f"{group_info['completed_parent_rows']} из {group_info['total_molecules']} записей "
                   f"({group_info['unique_parents']} различных родителей). "
-                  f"Ациклический каркас родителя имеют {group_info['acyclic_parent_rows']} записей "
-                  f"из {group_info['completed_parent_rows']} с установленной формой."])
+                  f"У {group_info['acyclic_parent_rows']} из этих записей родительская структура ациклична."])
     for item in evidence:
         lines.extend([
             "", f"Для {item['id']} (row_id {item['row_id']}) перечисление таутомеров достигло лимита. "
@@ -219,22 +229,11 @@ def _conclusions(group_info: dict, audits: dict, stats: pd.DataFrame, evidence: 
             f"Проверка исходного каркаса, графа тяжёлых атомов родителя и его циклической части "
             f"охватила {item['compared_rows']} других записей ({item['compared_unique_parents']} разных родителей). "
             "Партнёров для объединения по правилам разбиения не найдено. "
-            "В обоих протоколах запись образует отдельную группу. В сравнение SMILES, каркасов и "
-            "отпечатков установленных родителей входят только записи с установленной родительской формой. "
-            "Исходная молекула включена в расчёт ближайших соседей по исходным отпечаткам.",
+            "В обоих протоколах запись образует отдельную группу. Сравнение родителей охватывает записи "
+            "с установленной родительской формой. В расчёт ближайших соседей по исходным отпечаткам "
+            "входят все молекулы.",
         ])
-    if d["most_frequent_scaffold"]:
-        lines.append(f"Исходный каркас `{d['most_frequent_scaffold']}` объединяет "
-                     f"{d['most_frequent_scaffold_rows']} записей этой группы. "
-                     f"На самый частый родительский каркас `{d['most_frequent_parent_scaffold']}` "
-                     f"приходится {d['most_frequent_parent_scaffold_rows']} записей. "
-                     f"Связность как минимум {d['rows_linked_by_dominant_scaffolds']} записей "
-                     f"объясняется совпадениями этих каркасов. "
-                     f"У {d['rows_with_distinct_nonempty_raw_and_parent_scaffolds']} записей исходный "
-                     "и родительский непустые каркасы различны.")
     lines += [
-        f"Несколько исходных химических форм имеют {d['parents_with_multiple_forms']} родителей этой группы. "
-        f"Ациклических родительских структур в группе — {d['acyclic_parents']}.",
         "",
         "| Протокол | Выборка | Молекул | Групп | Каркасов | Ациклических |",
         "| --- | --- | ---: | ---: | ---: | ---: |",
