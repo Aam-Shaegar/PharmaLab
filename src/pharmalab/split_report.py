@@ -13,8 +13,9 @@ from .fingerprints import MORGAN_CONFIG
 from .split import METHODS, SPLIT_NAMES
 from .split_audit import (
     _bit_vectors,
+    audit_assignments,
     calculate_nearest_neighbor_similarity,
-    generate_split_report,
+    check_parent_metadata,
     require_isolation,
 )
 
@@ -29,6 +30,17 @@ def _counts(values: pd.Series) -> pd.Series:
     return values.dropna().loc[lambda s: s.ne("")].value_counts()
 
 
+def _parent_counts(data: pd.DataFrame) -> dict:
+    known = data[data["parent_status"].eq("completed")]
+    return {
+        "completed_parent_rows": len(known),
+        "unresolved_parent_rows": len(data) - len(known),
+        "unique_parents": known["grouping_parent"].nunique(),
+        "acyclic_parent_rows": int(known["parent_is_acyclic"].sum()),
+        "acyclic_parent_fraction_of_completed": float(known["parent_is_acyclic"].mean()) if len(known) else None,
+    }
+
+
 def _group_report(directory: Path, metadata: pd.DataFrame) -> dict:
     sizes = metadata.groupby("structural_group_id").size().rename("rows").reset_index()
     sizes = sizes.sort_values(["rows", "structural_group_id"], ascending=[False, True])
@@ -39,7 +51,7 @@ def _group_report(directory: Path, metadata: pd.DataFrame) -> dict:
     )
     largest = metadata[metadata["structural_group_id"].eq(sizes.iloc[0]["structural_group_id"])]
     raw_scaffolds, parent_scaffolds = (_counts(largest[name]) for name in ("murcko_scaffold", "parent_scaffold"))
-    parent_counts = largest.groupby("grouping_parent").size()
+    parent_counts = _counts(largest["grouping_parent"])
     pair_keys = largest[["murcko_scaffold", "parent_scaffold"]].fillna("")
     crossings = pair_keys[pair_keys.ne("").all(axis=1) & pair_keys["murcko_scaffold"].ne(pair_keys["parent_scaffold"])]
     primary_raw = str(raw_scaffolds.index[0]) if len(raw_scaffolds) else ""
@@ -55,7 +67,7 @@ def _group_report(directory: Path, metadata: pd.DataFrame) -> dict:
         "unique_scaffolds": len(frequency),
         "acyclic_molecules": int(metadata["is_acyclic"].sum()),
         "acyclic_fraction": float(metadata["is_acyclic"].mean()),
-        "unique_parents": metadata["grouping_parent"].nunique(),
+        **_parent_counts(metadata),
         "structural_groups": len(sizes),
         "singleton_groups": int(sizes["rows"].eq(1).sum()),
         "largest_group": len(largest),
@@ -122,6 +134,7 @@ def _summarize_partitions(method: str, rows: pd.DataFrame, neighbors: pd.DataFra
             "parent_groups": part["parent_group_id"].nunique(),
             "unique_scaffolds": len(_counts(part["murcko_scaffold"])),
             "acyclic_fraction": float(part["is_acyclic"].mean()),
+            **_parent_counts(part),
         }
         for column in DESCRIPTORS:
             for stat, value in part[column].agg(["min", "median", "mean", "max"]).items():
@@ -185,7 +198,7 @@ def _figures(directory: Path, partitions: dict, neighbors: pd.DataFrame, dev_tar
         ax.legend(fontsize=9)
 
 
-def _conclusions(group_info: dict, audits: dict, stats: pd.DataFrame) -> str:
+def _conclusions(group_info: dict, audits: dict, stats: pd.DataFrame, evidence: list[dict]) -> str:
     d = group_info["largest_group_details"]
     lines = [
         "# Структурная независимость выборок", "",
@@ -194,6 +207,22 @@ def _conclusions(group_info: dict, audits: dict, stats: pd.DataFrame) -> str:
         f"Крупнейшая группа объединяет {group_info['largest_group']} записей "
         f"({group_info['largest_group_fraction']:.2%}) и {d['unique_parents']} родительских структур.",
     ]
+    lines.extend(["", f"Канонический таутомер родительской формы установлен для "
+                  f"{group_info['completed_parent_rows']} из {group_info['total_molecules']} записей "
+                  f"({group_info['unique_parents']} различных родителей). "
+                  f"Ациклический каркас родителя имеют {group_info['acyclic_parent_rows']} записей "
+                  f"из {group_info['completed_parent_rows']} с установленной формой."])
+    for item in evidence:
+        lines.extend([
+            "", f"Для {item['id']} (row_id {item['row_id']}) перечисление таутомеров достигло лимита. "
+            f"Канонический SMILES и каркас родителя этой записи остаются неизвестными. "
+            f"Проверка исходного каркаса, графа тяжёлых атомов родителя и его циклической части "
+            f"охватила {item['compared_rows']} других записей ({item['compared_unique_parents']} разных родителей). "
+            "Партнёров для объединения по правилам разбиения не найдено. "
+            "В обоих протоколах запись образует отдельную группу. В сравнение SMILES, каркасов и "
+            "отпечатков установленных родителей входят только записи с установленной родительской формой. "
+            "Исходная молекула включена в расчёт ближайших соседей по исходным отпечаткам.",
+        ])
     if d["most_frequent_scaffold"]:
         lines.append(f"Исходный каркас `{d['most_frequent_scaffold']}` объединяет "
                      f"{d['most_frequent_scaffold_rows']} записей этой группы. "
@@ -260,8 +289,10 @@ def _conclusions(group_info: dict, audits: dict, stats: pd.DataFrame) -> str:
 
 
 def write_split_report(directory: Path, assignments: dict[str, pd.DataFrame], metadata: pd.DataFrame,
-                       arrays: Mapping[str, np.ndarray], threshold: float = 0.8) -> dict[str, dict]:
-    audits = {method: generate_split_report(assignments[method], metadata, method, threshold) for method in METHODS}
+                       arrays: Mapping[str, np.ndarray], threshold: float = 0.8, *,
+                       config: dict | None = None) -> dict[str, dict]:
+    metadata, evidence = check_parent_metadata(metadata, config)
+    audits = {method: audit_assignments(assignments[method], metadata, method, threshold) for method in METHODS}
     for method, audit in audits.items():
         require_isolation(audit, method)
     ids = pd.Index(arrays["row_ids"], name="row_id")
@@ -275,7 +306,8 @@ def write_split_report(directory: Path, assignments: dict[str, pd.DataFrame], me
             or targets.shape != (len(ids),) or targets.dtype != np.float64):
         raise ValueError("Матрицы для отчёта расходятся со схемой признаков")
     fingerprints = pd.Series(_bit_vectors(morgan), index=ids)
-    data = metadata.set_index("row_id")[["structural_group_id", "parent_group_id", "murcko_scaffold", "is_acyclic"]]
+    data = metadata.set_index("row_id")[["structural_group_id", "parent_group_id", "murcko_scaffold", "is_acyclic",
+                                         "grouping_parent", "parent_status", "parent_is_acyclic"]]
     data = data.join(pd.DataFrame(descriptors, columns=FEATURE_NAMES, index=ids)[list(DESCRIPTORS)])
     primary = assignments["hybrid_scaffold"]
     development_ids = primary.loc[primary["split"].ne("test"), "row_id"]
@@ -299,6 +331,8 @@ def write_split_report(directory: Path, assignments: dict[str, pd.DataFrame], me
             stats.append(row)
     directory.mkdir(parents=True, exist_ok=True)
     group_info = _group_report(directory, metadata)
+    (directory / "singleton_evidence.json").write_text(json.dumps(evidence, indent=2, allow_nan=False) + "\n",
+                                                       encoding="utf-8")
     neighbors = pd.concat(neighbors, ignore_index=True)
     stats = pd.DataFrame(stats)
     neighbors.to_csv(directory / "nearest_neighbor_similarity.csv", index=False)
@@ -307,5 +341,5 @@ def write_split_report(directory: Path, assignments: dict[str, pd.DataFrame], me
         directory / "scaffold_overlap.csv", index=False
     )
     _figures(directory, partitions, neighbors, pd.concat(dev_targets, ignore_index=True))
-    (directory / "conclusions.md").write_text(_conclusions(group_info, audits, stats), encoding="utf-8")
+    (directory / "conclusions.md").write_text(_conclusions(group_info, audits, stats, evidence), encoding="utf-8")
     return audits

@@ -17,10 +17,12 @@ from pharmalab.split_files import sha256_path
 def project(tmp_path):
     config = tmp_path / "configs"
     config.mkdir()
-    (config / "split.json").write_bytes((PROJECT_ROOT / "configs" / "split.json").read_bytes())
+    split = json.loads((PROJECT_ROOT / "configs" / "split.json").read_bytes())
+    (config / "split.json").write_text(json.dumps({**split, "singleton_exceptions": []}))
     policy = json.loads((PROJECT_ROOT / "configs" / "cleaning.json").read_bytes())
     smiles = ["C", "CCO", "COC", "CCl", "CC#N", "C1CCCCC1", "c1ccccc1", "c1ccncc1", "CCCC", "NCCC"]
-    frame = pd.DataFrame({"SMILES": smiles, "Solubility": np.linspace(-5, 1, len(smiles)),
+    frame = pd.DataFrame({"SMILES": smiles, "ID": [f"ref-{i}" for i in range(len(smiles))],
+                          "Solubility": np.linspace(-5, 1, len(smiles)),
                           "row_id": np.arange(len(smiles)) * 7 + 2})
     clean = prepare_dataset(frame, policy)
     processed = tmp_path / "data" / "processed"

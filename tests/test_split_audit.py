@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import numpy as np
@@ -92,6 +93,55 @@ def test_detects_acyclic_crossing_even_with_separate_ids(metadata, assignments):
         validate_split(assignments, metadata, threshold=1.0)
 
 
+@pytest.fixture
+def singleton(metadata):
+    data = metadata.copy()
+    data["ID"] = data["row_id"].astype(str)
+    data["parent_status"] = "completed"
+    data["parent_tautomer_count"] = pd.array([1] * len(data), dtype="Int64")
+    data["parent_top_tautomer_invalid"] = pd.array([False] * len(data), dtype="boolean")
+    mask = data["row_id"].eq(9)
+    smiles = "C1CCCCCCCC1"
+    for column in ("canonical_smiles", "murcko_scaffold", "generic_scaffold"):
+        data.loc[mask, column] = smiles
+    data.loc[mask, ["grouping_parent", "parent_scaffold"]] = ""
+    data.loc[mask, ["parent_tautomer_count", "parent_top_tautomer_invalid"]] = pd.NA
+    data.loc[mask, "parent_status"] = "unresolved_singleton"
+    policy = {"split_version": "1.1", "singleton_exceptions": [
+        {"row_id": 9, "id": "9", "canonical_smiles_sha256": hashlib.sha256(smiles.encode()).hexdigest()},
+    ]}
+    return data, policy
+
+
+def test_unknown_parent_excluded_from_acyclic_and_parent_counts(singleton, assignments, tmp_path):
+    data, policy = singleton
+    for method in ("hybrid_scaffold", "parent_grouped_random"):
+        validate_split(assignments, data, method, config=policy)
+    report = generate_split_report(assignments, data, config=policy)
+    assert report["pairs"][1]["right_completed_parent_rows"] == 1
+    assert report["parent_overlap"] == report["acyclic_pair_overlap"] == 0
+    clean, proof = split_report.check_parent_metadata(data, policy)
+    groups = split_report._group_report(tmp_path, clean)
+    assert len(proof) == 1 and proof[0]["compared_rows"] == 6
+    assert groups["unique_parents"] == groups["completed_parent_rows"] == 6
+    assert groups["unresolved_parent_rows"] == 1
+    assert groups["acyclic_parent_fraction_of_completed"] == 3 / 6
+
+
+@pytest.mark.parametrize(("row_id", "column", "value"), [
+    (9, "parent_is_acyclic", True), (9, "grouping_parent", "C1CCCCC1"), (9, "parent_scaffold", "C1CCCCC1"),
+    (9, "parent_group_id", 21), (9, "structural_group_id", 21), (74, "parent_group_id", 9),
+    (74, "structural_group_id", 9), (9, "ID", "wrong"), (9, "parent_status", "completed"),
+    (21, "parent_status", "unresolved_singleton"), (9, "parent_top_tautomer_invalid", False),
+])
+def test_untrusted_marker_or_nonsingleton_fails_both_audits(singleton, assignments, row_id, column, value):
+    data, policy = singleton
+    data.loc[data["row_id"].eq(row_id), column] = value
+    for method in ("hybrid_scaffold", "parent_grouped_random"):
+        with pytest.raises(ValueError):
+            validate_split(assignments, data, method, config=policy)
+
+
 def test_nearest_neighbors_preserve_order_and_maximize_tanimoto():
     scores = calculate_nearest_neighbor_similarity([[0, 0, 1], [1, 1, 0], [1, 0, 0]], [[1, 1, 0], [0, 1, 1]])
     np.testing.assert_array_equal(scores, [0.5, 1.0, 0.5])
@@ -130,7 +180,8 @@ def test_published_report_aligns_features_and_keeps_primary_test_labels_out(tmp_
     details = json.loads((tmp_path / "group_statistics.json").read_text())
     assert details["largest_group"] == 2 and details["acyclic_molecules"] == 3
     assert details["largest_group_details"]["most_frequent_scaffold"] == "c1ccccc1"
-    assert len(list(tmp_path.iterdir())) == 12
+    assert len(list(tmp_path.iterdir())) == 13
+    assert json.loads((tmp_path / "singleton_evidence.json").read_text()) == []
     stats = pd.read_csv(tmp_path / "split_statistics.csv").set_index(["method", "split"])
     row = stats.loc[("hybrid_scaffold", "test")]
     assert row["nn_train_validation_mean"] >= row["nn_train_mean"]

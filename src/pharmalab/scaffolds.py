@@ -39,14 +39,18 @@ def _pick_valid_tautomer(enumerator, forms) -> Chem.Mol:
     return best
 
 
-def _grouping_parent(mol: Chem.Mol) -> tuple[str, int, bool]:
+def charge_parent(mol: Chem.Mol) -> Chem.Mol:
     parent = rdMolStandardize.ChargeParent(Chem.Mol(mol))
     if not parent.GetNumAtoms():
         raise ValueError("Пустая родительская структура")
     Chem.RemoveStereochemistry(parent)
     for atom in parent.GetAtoms():
         atom.SetIsotope(0)
-    parent = Chem.RemoveHs(parent)
+    return Chem.RemoveHs(parent)
+
+
+def _grouping_parent(mol: Chem.Mol) -> tuple[str, int, bool]:
+    parent = charge_parent(mol)
     enumerator = rdMolStandardize.TautomerEnumerator()
     enumerator.SetMaxTautomers(MAX_TAUTOMERS)
     enumerator.SetMaxTransforms(MAX_TRANSFORMS)
@@ -65,6 +69,26 @@ def get_grouping_parent(smiles: str) -> str:
     return parent
 
 
+def inspect_unresolved_scaffold(smiles: str) -> dict:
+    mol = parse_smiles(smiles)
+    scaffold = MurckoScaffold.GetScaffoldForMol(mol)
+    parent = charge_parent(mol)
+    if not scaffold.GetNumAtoms() or not parent.GetRingInfo().NumRings():
+        raise ValueError("Исключение для одиночной группы требует цикла в исходной и родительской структуре")
+    return {
+        "canonical_smiles": smiles,
+        "murcko_scaffold": _scaffold_smiles(scaffold),
+        "generic_scaffold": _generic(scaffold),
+        "grouping_parent": "",
+        "parent_scaffold": "",
+        "is_acyclic": False,
+        "parent_is_acyclic": False,
+        "parent_tautomer_count": None,
+        "parent_top_tautomer_invalid": None,
+        "parent_status": "unresolved_singleton",
+    }
+
+
 def inspect_scaffold(smiles: str) -> dict:
     mol = parse_smiles(smiles)
     scaffold = MurckoScaffold.GetScaffoldForMol(mol)
@@ -81,4 +105,5 @@ def inspect_scaffold(smiles: str) -> dict:
         "parent_is_acyclic": not parent_scaffold,
         "parent_tautomer_count": tautomer_count,
         "parent_top_tautomer_invalid": top_invalid,
+        "parent_status": "completed",
     }

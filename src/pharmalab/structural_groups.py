@@ -7,13 +7,15 @@ from rdkit.Chem import rdFingerprintGenerator
 
 from .features import source_row_ids
 from .molecules import parse_smiles
-from .scaffolds import inspect_scaffold
+from .scaffolds import inspect_scaffold, inspect_unresolved_scaffold
+from .singleton_proof import registered_singleton, verify_singletons
 from .union_find import UnionFind
 
 
 _CHEMISTRY = (
     "canonical_smiles", "murcko_scaffold", "generic_scaffold", "grouping_parent",
     "parent_scaffold", "is_acyclic", "parent_is_acyclic", "parent_tautomer_count", "parent_top_tautomer_invalid",
+    "parent_status",
 )
 _GENERATOR = rdFingerprintGenerator.GetMorganGenerator(
     radius=2, fpSize=2048, includeChirality=False, countSimulation=False, useBondTypes=True,
@@ -32,18 +34,22 @@ class ScaffoldMetadataError(ValueError):
         super().__init__(f"Не удалось обработать row_id={row_id}, SMILES={smiles!r}: {reason}")
 
 
-def build_scaffold_metadata(df: pd.DataFrame) -> pd.DataFrame:
+def build_scaffold_metadata(df: pd.DataFrame, config: dict | None = None) -> pd.DataFrame:
     ids = source_row_ids(df)
     if len(ids) and int(ids.max()) > np.iinfo(np.int64).max:
         raise ValueError("row_id превышает диапазон int64")
+    entry = registered_singleton(df.assign(row_id=ids), config or {})
     rows = []
     for row_id, smiles in zip(ids, df["canonical_smiles"], strict=True):
         try:
-            info = inspect_scaffold(smiles)
+            info = (inspect_unresolved_scaffold(smiles) if entry is not None and entry["row_id"] == row_id
+                    else inspect_scaffold(smiles))
         except (ValueError, RuntimeError) as exc:
             raise ScaffoldMetadataError(row_id, smiles, str(exc)) from exc
         rows.append({"row_id": row_id, **info, "canonical_smiles": smiles})
     metadata = pd.DataFrame(rows, columns=["row_id", *_CHEMISTRY])
+    if "ID" in df:
+        metadata["ID"] = df["ID"].to_numpy()
     return metadata.sort_values("row_id", ignore_index=True)
 
 
@@ -56,8 +62,10 @@ def cluster_acyclic_molecules(df: pd.DataFrame, threshold: float = 0.8) -> list[
         raise ValueError("Порог сходства должен быть числом от 0 до 1")
     ids = source_row_ids(df)
     flags = df["parent_is_acyclic"]
+    unknown = df["grouping_parent"].isna() | df["grouping_parent"].eq("")
+    unresolved = df["parent_status"].eq("unresolved_singleton") if "parent_status" in df else pd.Series(False, index=df.index)
     if len(df) and (not pd.api.types.is_bool_dtype(flags) or flags.isna().any()
-                    or df["grouping_parent"].isna().any() or df["grouping_parent"].eq("").any()):
+                    or not unknown.eq(unresolved).all() or flags[unresolved].any()):
         raise ValueError("У каждой структуры должен быть родитель и признак ацикличности")
     acyclic = df.assign(row_id=ids).loc[flags, ["row_id", "grouping_parent"]]
     by_parent = acyclic.groupby("grouping_parent", sort=True)["row_id"].agg(list)
@@ -74,7 +82,7 @@ def cluster_acyclic_molecules(df: pd.DataFrame, threshold: float = 0.8) -> list[
 
 
 def build_structural_groups(df: pd.DataFrame, config: dict) -> pd.DataFrame:
-    return group_scaffold_metadata(build_scaffold_metadata(df), config)
+    return group_scaffold_metadata(build_scaffold_metadata(df, config), config)
 
 
 def group_scaffold_metadata(metadata: pd.DataFrame, config: dict) -> pd.DataFrame:
@@ -82,11 +90,21 @@ def group_scaffold_metadata(metadata: pd.DataFrame, config: dict) -> pd.DataFram
         value = config.get(key, expected)
         if type(value) is not type(expected) or value != expected:
             raise ValueError(f"Политика группировки требует {key}={expected!r}")
-    metadata = metadata.loc[:, ["row_id", *_CHEMISTRY]].sort_values("row_id", ignore_index=True)
+    if "parent_status" not in metadata:
+        metadata = metadata.assign(parent_status="completed")
+    columns = ["row_id", "ID", *_CHEMISTRY] if "ID" in metadata else ["row_id", *_CHEMISTRY]
+    metadata = metadata.loc[:, columns].sort_values("row_id", ignore_index=True)
+    source_row_ids(metadata)
+    metadata["parent_tautomer_count"] = pd.to_numeric(metadata["parent_tautomer_count"].replace("", pd.NA)).astype("Int64")
+    metadata["parent_top_tautomer_invalid"] = metadata["parent_top_tautomer_invalid"].replace({
+        "True": True, "False": False, "": pd.NA,
+    }).astype("boolean")
+    evidence = verify_singletons(metadata, config)
+    completed = metadata["parent_status"].eq("completed")
     groups = UnionFind(len(metadata))
     for field in ("grouping_parent", "murcko_scaffold", "parent_scaffold"):
         seen = {}
-        for i, key in enumerate(metadata[field]):
+        for i, key in metadata.loc[completed, field].items():
             if key:
                 groups.union(i, seen.setdefault(key, i))
 
@@ -100,5 +118,8 @@ def group_scaffold_metadata(metadata: pd.DataFrame, config: dict) -> pd.DataFram
     for component in groups.get_components():
         group_ids[component] = min(ids[i] for i in component)
     metadata["structural_group_id"] = group_ids
-    metadata["parent_group_id"] = metadata.groupby("grouping_parent")["row_id"].transform("min")
+    metadata["parent_group_id"] = metadata["row_id"].copy()
+    parents = metadata.loc[completed].groupby("grouping_parent")["row_id"].transform("min")
+    metadata.loc[completed, "parent_group_id"] = parents
+    metadata.attrs["singleton_evidence"] = evidence
     return metadata

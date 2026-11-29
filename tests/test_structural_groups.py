@@ -1,10 +1,12 @@
+import hashlib
+
 import pandas as pd
 import pytest
 from rdkit import DataStructs
 
 from pharmalab.structural_groups import (
     ScaffoldMetadataError, build_scaffold_metadata, build_structural_groups,
-    cluster_acyclic_molecules, grouping_fingerprint,
+    cluster_acyclic_molecules, group_scaffold_metadata, grouping_fingerprint,
 )
 
 
@@ -91,3 +93,52 @@ def test_invalid_threshold_raises_value_error(threshold):
 def test_incompatible_grouping_policy_is_rejected(change):
     with pytest.raises(ValueError):
         build_structural_groups(structures(["C"], [2]), {**_CONFIG, **change})
+
+
+def exception_policy(smiles):
+    digest = hashlib.sha256(smiles.encode()).hexdigest()
+    return {**_CONFIG, "split_version": "1.1",
+            "singleton_exceptions": [{"row_id": 10, "id": "example", "canonical_smiles_sha256": digest}]}
+
+
+def test_registered_cyclic_singleton_retains_unknown_parent(tmp_path):
+    source = structures(["Cc1ccccc1", "CCC"], [10, 73]).assign(ID=["example", "other"])
+    config = exception_policy(source.loc[0, "canonical_smiles"])
+    groups = build_structural_groups(source, config)
+    special = groups.iloc[0]
+    assert special["parent_status"] == "unresolved_singleton"
+    assert special["structural_group_id"] == special["parent_group_id"] == 10
+    assert special["grouping_parent"] == special["parent_scaffold"] == ""
+    assert pd.isna(special["parent_tautomer_count"]) and pd.isna(special["parent_top_tautomer_invalid"])
+    assert groups.iloc[1]["parent_status"] == "completed"
+    proof = groups.attrs["singleton_evidence"][0]
+    assert proof["parent_graph_atoms"] == 7 and proof["parent_core_atoms"] == 6
+    assert proof["compared_rows"] == 1
+    assert proof["source_scaffold_matches"] == proof["parent_graph_matches"] == proof["parent_core_matches"] == 0
+    path = tmp_path / "metadata.csv"
+    groups.to_csv(path, index=False)
+    loaded = group_scaffold_metadata(pd.read_csv(path, keep_default_na=False), config)
+    pd.testing.assert_frame_equal(groups, loaded)
+    assert loaded.attrs == groups.attrs
+
+
+@pytest.mark.parametrize(("other", "expected"), [
+    ("CCCCCCCCCC.c1ccccc1", "исходный каркас 1, родительский граф 0, циклическое ядро 0"),
+    ("NC1CCCCC1", "исходный каркас 0, родительский граф 1, циклическое ядро 1"),
+    ("CCC1CCCCC1", "исходный каркас 0, родительский граф 0, циклическое ядро 1"),
+])
+def test_singleton_proof_rejects_each_possible_link(other, expected):
+    source = structures(["Cc1ccccc1", other], [10, 73]).assign(ID=["example", "other"])
+    config = exception_policy(source.loc[0, "canonical_smiles"])
+    with pytest.raises(ValueError, match=expected):
+        build_structural_groups(source, config)
+
+
+@pytest.mark.parametrize("source", [
+    structures(["Cc1ccccc1"], [11]).assign(ID="example"),
+    structures(["Cc1ccccc1"], [10]).assign(ID="wrong"),
+    structures(["Oc1ccccc1"], [10]).assign(ID="example"),
+])
+def test_registered_identity_must_match_source_before_processing(source):
+    with pytest.raises(ValueError):
+        build_scaffold_metadata(source, exception_policy("Cc1ccccc1"))

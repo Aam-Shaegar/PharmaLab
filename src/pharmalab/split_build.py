@@ -21,7 +21,7 @@ _CONFIG_FIELDS = {
     "random_seed", "max_ratio_deviation", "scaffold_include_chirality", "group_by_parent",
     "group_by_parent_scaffold", "canonicalize_parent_tautomers", "acyclic_similarity_threshold",
     "similarity_fingerprint_radius", "similarity_fingerprint_size", "similarity_fingerprint_include_chirality",
-    "allow_group_overlap", "allow_target_based_assignment",
+    "allow_group_overlap", "allow_target_based_assignment", "singleton_exceptions",
 }
 
 
@@ -31,7 +31,8 @@ def read_inputs(processed: Path) -> tuple[pd.DataFrame, dict[str, np.ndarray], d
         raise ValueError("Порядок дескрипторов расходится со схемой PharmaLab")
     hashes = provenance["output_sha256"]
     with verified_file(processed / "clean_dataset.csv", hashes["clean_dataset.csv"]) as stream:
-        clean = pd.read_csv(stream, usecols=["row_id", "canonical_smiles", "Solubility"], keep_default_na=False)
+        clean = pd.read_csv(stream, usecols=["row_id", "ID", "canonical_smiles", "Solubility"],
+                            dtype={"ID": str}, keep_default_na=False)
     ids = source_row_ids(clean)
     if len(clean) != provenance["kept_rows"] or not clean["canonical_smiles"].is_unique:
         raise ValueError("Число строк или уникальных структур расходится с результатом очистки")
@@ -41,7 +42,7 @@ def read_inputs(processed: Path) -> tuple[pd.DataFrame, dict[str, np.ndarray], d
         raise ValueError("Наборы row_id очищенных структур и признаков различаются")
     if not np.array_equal(clean["Solubility"], arrays["y"][positions]):
         raise ValueError("Вектор LogS расходится с измерениями по исходным row_id")
-    return clean[["row_id", "canonical_smiles"]], arrays, hashes
+    return clean[["row_id", "ID", "canonical_smiles"]], arrays, hashes
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -76,7 +77,9 @@ def _saved_scaffolds(processed: Path, signature: dict) -> pd.DataFrame | None:
     if any(previous.get(key) != value for key, value in signature.items()):
         return None
     with verified_file(path, previous["scaffold_metadata_sha256"]) as stream:
-        return pd.read_csv(stream, keep_default_na=False)
+        return pd.read_csv(stream, keep_default_na=False,
+                           na_values={"parent_tautomer_count": [""], "parent_top_tautomer_invalid": [""]},
+                           dtype={"ID": str, "parent_tautomer_count": "Int64", "parent_top_tautomer_invalid": "boolean"})
 
 
 def build_splits(
@@ -86,10 +89,10 @@ def build_splits(
     config_bytes = (config_dir / "split.json").read_bytes()
     config = json.loads(config_bytes)
     if not isinstance(config, dict) or set(config) != _CONFIG_FIELDS:
-        raise ValueError("Набор полей split.json расходится со схемой протокола 1.0")
-    if (config["split_version"] != "1.0" or (config["primary_method"], config["reference_method"]) != METHODS
+        raise ValueError("Набор полей split.json расходится со схемой протокола 1.1")
+    if (config["split_version"] != "1.1" or (config["primary_method"], config["reference_method"]) != METHODS
             or config["allow_group_overlap"] is not False or config["allow_target_based_assignment"] is not False):
-        raise ValueError("Конфигурация расходится с протоколами разбиения версии 1.0")
+        raise ValueError("Конфигурация расходится с протоколами разбиения версии 1.1")
     processed = root / "data" / "processed"
     directory = root / "reports" / "split"
     directory.mkdir(parents=True, exist_ok=True)
@@ -110,9 +113,10 @@ def build_splits(
     except ScaffoldMetadataError as exc:
         _write_json(error_file, {"row_id": exc.row_id, "canonical_smiles": exc.smiles, "error": str(exc)})
         raise
-    original = molecules.set_index("row_id")["canonical_smiles"].sort_index()
-    indexed = metadata.set_index("row_id")["canonical_smiles"].sort_index()
-    if not original.equals(indexed):
+    identity = ["row_id", "ID", "canonical_smiles"]
+    original = molecules[identity].sort_values("row_id")
+    indexed = metadata[identity].sort_values("row_id")
+    if not np.array_equal(original, indexed):
         raise ValueError("Группировка изменила исходные структуры или их row_id")
     threshold = config["acyclic_similarity_threshold"]
     options = {k: config[k] for k in ("train_ratio", "validation_ratio", "test_ratio", "max_ratio_deviation")}
@@ -131,8 +135,10 @@ def build_splits(
         hashes = {method: _write_assignments(data / method, frame) for method, frame in assignments.items()}
         lock_path = config_dir / "hybrid_scaffold_ids.json"
         frozen = _check_frozen_ids(lock_path, hashes[METHODS[0]], initialize_lock)
-        audits = write_split_report(reports, assignments, metadata, arrays, threshold=threshold)
+        audits = write_split_report(reports, assignments, metadata, arrays, threshold=threshold, config=config)
         manifests = {}
+        completed = metadata[metadata["parent_status"].eq("completed")]
+        unresolved = metadata.loc[metadata["parent_status"].eq("unresolved_singleton"), "row_id"].tolist()
         for method, frame in assignments.items():
             audit = audits[method]
             counts = frame["split"].value_counts()
@@ -150,8 +156,11 @@ def build_splits(
                 "parent_groups": metadata["parent_group_id"].nunique(),
                 "unique_scaffolds": metadata.loc[~metadata["is_acyclic"], "murcko_scaffold"].nunique(),
                 "acyclic_similarity_threshold": threshold,
-                "largest_tautomer_set": int(metadata["parent_tautomer_count"].max()),
-                "parents_requiring_valid_candidate": int(metadata["parent_top_tautomer_invalid"].sum()),
+                "known_unique_parents": completed["grouping_parent"].nunique(),
+                "completed_parent_rows": len(completed),
+                "unresolved_singleton_row_ids": unresolved,
+                "largest_completed_tautomer_set": int(completed["parent_tautomer_count"].max()),
+                "parents_requiring_valid_candidate": int(completed["parent_top_tautomer_invalid"].sum()),
                 **{k: audit[k] for k in ("row_overlap", "parent_overlap", "scaffold_overlap",
                                          "parent_scaffold_overlap", "structural_group_overlap", "acyclic_pair_overlap")},
                 "output_sha256": hashes[method],

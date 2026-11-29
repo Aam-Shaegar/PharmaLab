@@ -1,5 +1,5 @@
 {
-  "split_version": "1.0",
+  "split_version": "1.1",
   "primary_method": "hybrid_scaffold",
   "reference_method": "parent_grouped_random",
   "train_ratio": 0.8,
@@ -16,5 +16,12 @@
   "similarity_fingerprint_size": 2048,
   "similarity_fingerprint_include_chirality": false,
   "allow_group_overlap": false,
-  "allow_target_based_assignment": false
+  "allow_target_based_assignment": false,
+  "singleton_exceptions": [
+    {
+      "row_id": 1376,
+      "id": "A-2388",
+      "canonical_smiles_sha256": "b0f6aaf6428252e6fa0548ba31bd0fb3b53a93e859c08f19cefbe4dec182bb7a"
+    }
+  ]
 }
