@@ -1,0 +1,20 @@
+{
+  "split_version": "1.0",
+  "primary_method": "hybrid_scaffold",
+  "reference_method": "parent_grouped_random",
+  "train_ratio": 0.8,
+  "validation_ratio": 0.1,
+  "test_ratio": 0.1,
+  "random_seed": 42,
+  "max_ratio_deviation": 0.02,
+  "scaffold_include_chirality": false,
+  "group_by_parent": true,
+  "group_by_parent_scaffold": true,
+  "canonicalize_parent_tautomers": true,
+  "acyclic_similarity_threshold": 0.8,
+  "similarity_fingerprint_radius": 2,
+  "similarity_fingerprint_size": 2048,
+  "similarity_fingerprint_include_chirality": false,
+  "allow_group_overlap": false,
+  "allow_target_based_assignment": false
+}
