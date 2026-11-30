@@ -103,12 +103,15 @@ def explanation_rows(target, predictions, count, seed):
     return all_rows, global_rows, random_rows, worst
 
 
-def _save_plot(path, plot, *args, **kwargs):
+def _save_plot(path, plot, *args, seed, **kwargs):
+    original = np.random.get_state()
     try:
+        np.random.seed(seed)
         plot(*args, show=False, **kwargs)
         plt.gcf().savefig(path, dpi=150, bbox_inches="tight")
     finally:
         plt.close("all")
+        np.random.set_state(original)
 
 
 def _environment(molecule, center, radius):
@@ -181,11 +184,11 @@ def _tree_shap(model, source, feature, X, target, ids, names, config, output):
     importance = pd.DataFrame({"feature": names, "mean_abs_shap": np.abs(global_shap.values).mean(axis=0)})
     importance = importance.sort_values("mean_abs_shap", ascending=False, kind="stable")
     importance.to_csv(output / "shap_importance.csv", index=False)
-    _save_plot(output / "shap_bar.png", shap.plots.bar, global_shap, max_display=15)
-    _save_plot(output / "shap_beeswarm.png", shap.plots.beeswarm, global_shap, max_display=15,
+    _save_plot(output / "shap_bar.png", shap.plots.bar, global_shap, seed=seed, max_display=15)
+    _save_plot(output / "shap_beeswarm.png", shap.plots.beeswarm, global_shap, seed=seed, max_display=15,
                group_remaining_features=False)
     for name in importance.feature.iloc[:3]:
-        _save_plot(output / "dependence" / f"{name}.png", shap.plots.scatter, global_shap[:, name])
+        _save_plot(output / "dependence" / f"{name}.png", shap.plots.scatter, global_shap[:, name], seed=seed)
     local = []
     for group, sample in (("random", random_rows), ("largest_errors", worst)):
         for ix in sample:
@@ -193,7 +196,7 @@ def _tree_shap(model, source, feature, X, target, ids, names, config, output):
             local.append({"selection": group, "row_id": ids[ix], "actual_logs": target[ix],
                           "predicted_logs": predictions[ix], "base_value": explanations.base_values[pos],
                           "additivity_error": deltas[pos], "smiles": source.rows["validation"].canonical_smiles.iloc[ix]})
-            _save_plot(output / "waterfall" / f"{group}_{ids[ix]}.png", shap.plots.waterfall, explanations[pos])
+            _save_plot(output / "waterfall" / f"{group}_{ids[ix]}.png", shap.plots.waterfall, explanations[pos], seed=seed)
     pd.DataFrame(local).to_csv(output / "waterfall/local_predictions.csv", index=False)
     info = {"method": "TreeExplainer", "feature_perturbation": "interventional", "model_output": "raw",
             "background_train_ids": train_ids[bg].tolist(), "global_validation_ids": ids[global_rows].tolist(),
