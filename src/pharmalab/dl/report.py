@@ -9,6 +9,7 @@ import pandas as pd
 from ..ml.metrics import calculate_metrics
 from ..ml.model_registry import experiment_matrix
 from ..ml.report import DIAGNOSTIC, SCORE_FIELDS, TIE_BREAK, _predictions, _records, validation_context
+from ..report_files import publish_report_files
 from ..schema import PROJECT_ROOT
 from ..split_files import sha256_path
 from .device_benchmark import choose_device
@@ -291,25 +292,6 @@ def _conclusions(tables, devices, n_train, n_val):
     return "\n".join(lines)
 
 
-def _publish_report(draft, output):
-    backup = draft.parent / "previous"
-    backup.mkdir()
-    installed = []
-    try:
-        for path in sorted(draft.iterdir()):
-            destination = output / path.name
-            if destination.exists():
-                destination.replace(backup / path.name)
-            path.replace(destination)
-            installed.append(destination)
-    except OSError:
-        for path in reversed(installed):
-            path.replace(draft / path.name)
-        for path in backup.iterdir():
-            path.replace(output / path.name)
-        raise
-
-
 def write_mlp_report(run_dir: Path, output_dir: Path, *, root: Path = PROJECT_ROOT) -> pd.DataFrame:
     run_dir, output_dir, root = map(Path, (run_dir, output_dir, root))
     validation, _, train = validation_context(root)
@@ -360,5 +342,5 @@ def write_mlp_report(run_dir: Path, output_dir: Path, *, root: Path = PROJECT_RO
         for name, table in tables.items():
             table.to_csv(draft / f"{name}.csv", index=False)
         (draft / "conclusions.md").write_text(_conclusions(tables, devices, len(train), len(validation)), encoding="utf-8")
-        _publish_report(draft, output_dir)
+        publish_report_files(draft, output_dir)
     return tables["comparison_with_classical"]

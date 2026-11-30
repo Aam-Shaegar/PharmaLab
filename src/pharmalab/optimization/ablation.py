@@ -7,6 +7,7 @@ import pandas as pd
 from ..dl.source import ExperimentSource
 from ..eda.figures import figure
 from .feature_selection import FEATURES, MolecularFeatureSelector
+from .prediction_data import publish_directory
 from .research import evaluate_fit, finalists, with_runtime
 
 
@@ -67,8 +68,11 @@ def run_ablation(model_config: dict, ablation_configs: list[dict], cv_folds: lis
 
 
 def run_ablation_stage(config, artifacts, reports):
-    directory = Path(reports) / "ablation"
-    directory.mkdir(parents=True, exist_ok=True)
+    with publish_directory(Path(reports) / "ablation") as draft:
+        return _write_ablation(config, artifacts, reports, draft)
+
+
+def _write_ablation(config, artifacts, reports, directory):
     candidates = finalists(artifacts, reports, families=True)
     cases = build_ablation_configs()
     source = ExperimentSource()

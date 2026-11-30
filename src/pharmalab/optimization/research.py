@@ -10,20 +10,28 @@ from ..dataset import load_split
 from ..features import FEATURE_NAMES
 from ..ml.artifacts import load_model
 from ..ml.metrics import calculate_metrics
-from ..ml.model_registry import get_model
-from ..ml.preprocessing import build_model_pipeline
 from ..ml.runtime import call_with_model_runtime
+from ..split_files import verified_file
+from .candidates import FAMILY_BY_MODEL
 
 
 def finalists(artifacts, reports, families=None):
     selected = pd.read_csv(Path(reports) / "selected_candidates.csv")
+    if selected.model_name.duplicated().any() or selected.model_family.duplicated().any():
+        raise ValueError("Кандидаты в семействах повторяются")
     result = []
     for row in selected.itertuples():
         folder = Path(artifacts) / row.model_name
-        if families and not (row.model_name.startswith("mlp_") or row.model_name in {
-                "random_forest", "extra_trees", "xgboost", "catboost", "lightgbm", "gradient_boosting"}):
+        if FAMILY_BY_MODEL.get(row.model_name) != row.model_family:
+            raise ValueError(f"Неизвестное семейство модели {row.model_name}")
+        if families and row.model_family not in {"tree", "mlp"}:
             continue
-        config = json.loads((folder / "best_params.json").read_bytes())
+        metadata = json.loads((folder / "metadata.json").read_bytes())
+        if (metadata["test_evaluated"] or metadata["dataset_sha256"] != row.dataset_sha256
+                or metadata["cv_folds_sha256"] != row.cv_folds_sha256):
+            raise ValueError("Манифест эксперимента расходится с данными или фолдами кандидата")
+        with verified_file(folder / "best_params.json", metadata["output_sha256"]["best_params.json"]) as stream:
+            config = json.load(stream)
         if config["model_name"] != row.model_name or config["feature_set"] != row.feature_set:
             raise ValueError(f"Гиперпараметры не соответствуют выбранному кандидату {row.model_name}")
         result.append({**config, "folder": folder})
@@ -85,8 +93,9 @@ def evaluate_fit(candidate, feature_set, names, train, validation, seed, early_s
             pred = network(torch.from_numpy(v))[:, 0].numpy().astype(np.float64)
             train_pred = network(torch.from_numpy(x))[:, 0].numpy().astype(np.float64)
     else:
-        model = build_model_pipeline(get_model(model_name, candidate["params"], seed=seed), model_name, feature_set)
-        model.fit(x, y)
+        from .objectives import fit_estimator
+
+        model, _ = fit_estimator(model_name, feature_set, candidate["params"], x, y, ids, seed=seed)
         seconds = perf_counter() - started
         pred, train_pred = model.predict(v), model.predict(x)
     metrics = calculate_metrics(target, pred)

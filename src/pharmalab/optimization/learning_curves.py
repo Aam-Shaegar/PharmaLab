@@ -6,6 +6,7 @@ import pandas as pd
 from ..dl.source import ExperimentSource
 from ..eda.figures import figure
 from .feature_selection import FEATURES
+from .prediction_data import publish_directory
 from .research import evaluate_fit, finalists, validation_arrays, with_runtime
 
 
@@ -50,8 +51,11 @@ def _learning_candidate(candidate, config):
 
 
 def run_learning_curves(config, artifacts, reports):
-    directory = Path(reports) / "learning_curves"
-    directory.mkdir(parents=True, exist_ok=True)
+    with publish_directory(Path(reports) / "learning_curves") as draft:
+        return _write_curves(config, artifacts, reports, draft)
+
+
+def _write_curves(config, artifacts, reports, directory):
     candidates = finalists(artifacts, reports, families=True)
     rows = []
     for candidate in candidates:

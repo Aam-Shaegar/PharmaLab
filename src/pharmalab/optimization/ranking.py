@@ -1,10 +1,12 @@
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from matplotlib.figure import Figure
 import numpy as np
 import pandas as pd
 
+from ..report_files import publish_report_files
 from .candidates import load_previous_results
 
 
@@ -94,10 +96,6 @@ def write_report(config, artifacts: Path, reports: Path):
               "inference_p95_ms", COST, "model_size_bytes", "artifact_path"]
     ranked = rank_models(all_rows[fields])
     finalists = shortlist(ranked)
-    ranked.to_csv(reports / "final_leaderboard.csv", index=False)
-    ranked.loc[ranked.origin.eq("stage12")].to_csv(reports / "leaderboard.csv", index=False)
-    finalists.to_csv(reports / "shortlist.csv", index=False)
-    draw_pareto(ranked, reports / "pareto.png")
     rows = ["# Кандидаты PharmaLab для сравнения с GNN", "",
             f"В таблице {len(ranked)} конфигураций. Для выбора доступны {int(ranked.selection_eligible.sum())}. "
             "Ошибки измерены на одной development-выборке из 998 молекул. "
@@ -116,7 +114,15 @@ def write_report(config, artifacts: Path, reports: Path):
               "артефакта. Метка Парето учитывает MAE, P95 полного прогноза и размер одновременно.",
               "", "Значения разброса по seed приведены для четырёх конфигураций, исследованных на этом этапе. "
               "Результаты отдельных семейств, устойчивость и ошибки сохранены в тематических таблицах."]
-    (reports / "conclusions.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    with TemporaryDirectory(dir=reports) as temp:
+        draft = Path(temp) / "report"
+        draft.mkdir()
+        ranked.to_csv(draft / "final_leaderboard.csv", index=False)
+        ranked.loc[ranked.origin.eq("stage12")].to_csv(draft / "leaderboard.csv", index=False)
+        finalists.to_csv(draft / "shortlist.csv", index=False)
+        draw_pareto(ranked, draft / "pareto.png")
+        (draft / "conclusions.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        publish_report_files(draft, reports)
     return ranked
 
 

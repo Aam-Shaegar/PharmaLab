@@ -15,6 +15,7 @@ from ..fingerprints import _GENERATOR
 from ..ml.metrics import mae
 from ..molecules import parse_smiles
 from .feature_selection import FEATURES
+from .prediction_data import publish_directory
 from .research import finalists, load_predictor, validation_arrays, with_runtime
 
 
@@ -237,8 +238,11 @@ def _explain_candidate(candidate, config, output):
 
 
 def run_explainability(config, artifacts, reports):
-    output = Path(reports) / "explainability"
-    output.mkdir(parents=True, exist_ok=True)
+    with publish_directory(Path(reports) / "explainability") as draft:
+        return _write_explanations(config, artifacts, reports, draft)
+
+
+def _write_explanations(config, artifacts, reports, output):
     all_single, all_groups, notes = [], [], []
     for candidate in finalists(artifacts, reports):
         individual, groups, error = with_runtime(candidate, _explain_candidate, config, output)
