@@ -13,6 +13,12 @@ from pharmalab.ml.runtime import call_with_model_runtime
 def predict_solubility(artifact: Path, smiles: list[str]) -> np.ndarray:
     artifact = Path(artifact)
     directory = artifact if artifact.is_dir() else artifact.parent
+    ensemble = directory / "ensemble_config.json"
+    if artifact == ensemble or (artifact == directory and ensemble.is_file()):
+        from pharmalab.optimization.ensemble import load_ensemble
+
+        with load_ensemble(ensemble) as model:
+            return model.predict(smiles)
     info = json.loads((directory / "metadata.json").read_bytes())
     backend = "torch" if "model.pt" in info.get("output_sha256", {}) else info.get("model_name")
     return call_with_model_runtime(backend, _predict, artifact, directory, info, smiles)
@@ -46,7 +52,7 @@ def _predict(artifact, directory, info, smiles):
 def main():
     parser = argparse.ArgumentParser(description="Спрогнозировать водную растворимость по SMILES")
     parser.add_argument("--artifact", type=Path, required=True,
-                        help="Каталог доверенной модели, model.joblib или model.pt")
+                        help="Каталог доверенной модели, model.joblib, model.pt или ensemble_config.json")
     parser.add_argument("smiles", nargs="+")
     args = parser.parse_args()
     try:
