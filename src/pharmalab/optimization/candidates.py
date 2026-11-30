@@ -41,7 +41,7 @@ def load_previous_results(root: Path = PROJECT_ROOT) -> pd.DataFrame:
                     meta["feature_set"] != row["feature_set"] or sha256_path(model) != meta["model_sha256"]):
                 raise ValueError(f"Исходная модель или протокол изменились: {name}, {row['feature_set']}")
             with verified_file(model.with_name("oof_predictions.csv"), meta["output_sha256"]["oof_predictions.csv"]) as f:
-                oof = pd.read_csv(f, float_precision="round_trip").sort_values("row_id")
+                oof = pd.read_csv(f, converters={"actual_logs": float, "predicted_logs": float}).sort_values("row_id")
             if (not np.array_equal(oof.row_id, ids) or not np.array_equal(oof.cv_fold, folds)
                     or not np.array_equal(oof.actual_logs, target) or not np.isfinite(oof.predicted_logs).all()):
                 raise ValueError(f"Нарушен состав OOF: {model}")

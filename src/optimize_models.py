@@ -5,7 +5,7 @@ import json
 from contextlib import contextmanager
 from importlib import import_module
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from pharmalab.dl.source import ExperimentSource
 from pharmalab.optimization.candidates import load_previous_results, select_candidates
@@ -31,6 +31,9 @@ def configuration(path, seed=None):
             or config["primary_metric"] != "mae" or config["cv_folds"] != 3
             or config["candidate_selection"]["use_cv_metrics"] is not True):
         raise ValueError("Нужны три фолда Train протокола hybrid_scaffold, метрика MAE и закрытый Test")
+    standard = json.loads(DEFAULT_CONFIG.read_bytes())
+    if config != standard and config["experiment_version"] == standard["experiment_version"]:
+        raise ValueError("Изменённые параметры эксперимента требуют новой версии конфигурации")
     if seed is not None:
         for section in ("search", "bootstrap", "learning_curves"):
             config[section]["seed"] = seed
@@ -83,6 +86,29 @@ def freeze_candidates(config, reports):
     return chosen
 
 
+def smoke_study(source, seed):
+    from functools import partial
+
+    import numpy as np
+    from pharmalab.optimization.objectives import classical_objective
+    from pharmalab.optimization.tuner import create_study, run_optimization
+
+    x, y, ids = source.training_arrays("descriptors")
+    groups = [held[:24] for _, held in source.folds]
+    rows = np.concatenate(groups)
+    fold_ids = np.repeat(np.arange(len(groups)), [len(g) for g in groups])
+    folds = [(np.flatnonzero(fold_ids != i), np.flatnonzero(fold_ids == i)) for i in range(len(groups))]
+    objective = partial(classical_objective, model_name="ridge", feature_set="descriptors", cv_folds=folds,
+                        arrays=(x[rows], y[rows], ids[rows]), seed=seed)
+    with TemporaryDirectory() as temp:
+        path = str(Path(temp) / "smoke.db")
+        study = create_study("smoke", path, seed)
+        result = run_optimization(study, objective, 1)
+        reopened = create_study("smoke", path, seed)
+        if len(reopened.trials) != 1 or reopened.best_value != result["value"]:
+            raise RuntimeError("Проверка записи эксперимента в SQLite не прошла")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Исследование растворимости на фиксированных структурных фолдах")
     parser.add_argument("--mode", choices=("smoke", "select", "tune", *BLOCKS), required=True)
@@ -107,6 +133,7 @@ def main(argv=None):
             if args.mode == "smoke":
                 import optuna
                 import shap
+                smoke_study(source, config["search"]["seed"])
                 x, y, ids = source.training_arrays("combined")
                 print(f"Train: {len(ids)} | Features: {x.shape[1]} | Folds: {len(source.folds)} | "
                       f"Optuna: {optuna.__version__} | SHAP: {shap.__version__}")
