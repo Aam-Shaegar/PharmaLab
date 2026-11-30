@@ -92,7 +92,11 @@ def _write_bootstrap(config, artifacts, reports, output):
     for i, row in enumerate(pairs.itertuples()):
         ax.plot([row.ci_lower, row.ci_upper], [i, i], color="#28737d", linewidth=2)
         ax.plot(row.delta_mae, i, "o", color="#16394b")
-    ax.set_yticks(range(len(pairs)), [f"{r.model_a.split(':')[1]} − {r.model_b.split(':')[1]}" for r in pairs.itertuples()])
+    labels = []
+    for row in pairs.itertuples():
+        left, right = row.model_a.split(":")[1], row.model_b.split(":")[1]
+        labels.append(f"{left} (подбор − исходная)" if row.comparison == "hpo_vs_original" else f"{left} − {right}")
+    ax.set_yticks(range(len(pairs)), labels)
     ax.axvline(0, color="0.3", linestyle="--", linewidth=1)
     ax.set_xlabel("Разность MAE на Validation, LogS")
     ax.set_title("Парные интервалы по структурным группам")

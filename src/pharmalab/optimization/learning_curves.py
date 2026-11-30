@@ -21,12 +21,17 @@ def nested_group_subsets(groups, train_indices, fractions, seed=42):
             or fractions[-1] > 1 or (np.diff(fractions) <= 0).any()):
         raise ValueError("Доли обучающей выборки должны возрастать в интервале (0, 1]")
     labels, group_indices, counts = np.unique(groups[ix], return_inverse=True, return_counts=True)
+    if len(labels) < len(fractions):
+        raise ValueError("Для каждой точки кривой требуется отдельная структурная группа")
     order = np.random.default_rng(seed).permutation(len(labels))
     cumulative = np.cumsum(counts[order])
     subsets = []
-    for fraction in fractions:
+    count = 0
+    for step, fraction in enumerate(fractions):
         target = int(np.ceil(fraction * len(ix)))
-        count = np.searchsorted(cumulative, target) + 1
+        target_count = np.searchsorted(cumulative, target) + 1
+        remaining_steps = len(fractions) - step - 1
+        count = min(max(count + 1, target_count), len(labels) - remaining_steps)
         subsets.append(np.sort(ix[np.isin(group_indices, order[:count])]))
     return subsets
 
@@ -61,10 +66,15 @@ def _write_curves(config, artifacts, reports, directory):
     for candidate in candidates:
         rows.extend(with_runtime(candidate, _learning_candidate, config))
     results = pd.DataFrame(rows)
+    _write_curve_report(results, directory)
+    return results
+
+
+def _write_curve_report(results, directory):
     results.to_csv(directory / "results.csv", index=False)
     lines = ["# Влияние размера обучающей выборки", "",
-             "Кривые построены на вложенных подвыборках обучающей части фолда. Границы задавались целыми "
-             "структурными группами. На каждой точке проверка использует один и тот же контрольный фолд.", ""]
+             "На каждой из пяти точек в обучающую подвыборку добавляется хотя бы одна структурная группа. "
+             "На последних шагах сохраняется резерв групп. Фактические доли указаны в таблице. В пределах фолда контрольные строки одинаковы.", ""]
     for name, frame in results.groupby("model_name"):
         kind = "mlp" if name.startswith("mlp_") else "tree"
         stats = frame.groupby("target_fraction")[["actual_fraction", "train_mae", "mae"]].mean()
@@ -83,7 +93,6 @@ def _write_curves(config, artifacts, reports, directory):
                      f"На полном объёме разница между контрольной и обучающей ошибкой составила "
                      f"{end.mae - end.train_mae:+.4f} LogS.\n")
     (directory / "conclusions.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return results
 
 
 def _robust_candidate(candidate, config):
