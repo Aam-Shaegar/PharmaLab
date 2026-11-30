@@ -13,12 +13,23 @@ def predict_solubility(artifact: Path, smiles: list[str]) -> np.ndarray:
     artifact = Path(artifact)
     directory = artifact if artifact.is_dir() else artifact.parent
     info = json.loads((directory / "metadata.json").read_bytes())
-    model = load_model(artifact)
-    x = features_from_smiles(smiles, info["feature_set"])
+    feature_set = info["feature_set"]
+    if "model.pt" in info.get("output_sha256", {}):
+        from pharmalab.dl.experiment import load_predictor
+
+        if artifact != directory and artifact.name != "model.pt":
+            raise ValueError("Для MLP укажите каталог итоговой модели или её model.pt")
+        model = load_predictor(directory)
+        if model.preprocessor.feature_set != feature_set:
+            raise ValueError("Набор признаков расходится с сохранённой предобработкой")
+        threads = info["cpu_threads"]
+    else:
+        model = load_model(artifact)
+        params = model.get_params()
+        threads = params.get("model__thread_count") or params.get("model__n_jobs") or 4
+    x = features_from_smiles(smiles, feature_set)
     if x.shape[1] != info["feature_count"]:
         raise ValueError("Ширина признаков расходится с манифестом модели")
-    params = model.get_params()
-    threads = params.get("model__thread_count") or params.get("model__n_jobs") or 4
     with threadpool_limits(limits=threads):
         predictions = np.asarray(model.predict(x), dtype=np.float64)
     if predictions.shape != (len(x),) or not np.isfinite(predictions).all():
@@ -28,7 +39,8 @@ def predict_solubility(artifact: Path, smiles: list[str]) -> np.ndarray:
 
 def main():
     parser = argparse.ArgumentParser(description="Спрогнозировать водную растворимость по SMILES")
-    parser.add_argument("--artifact", type=Path, required=True, help="Каталог доверенной модели или её model.joblib")
+    parser.add_argument("--artifact", type=Path, required=True,
+                        help="Каталог доверенной модели, model.joblib или model.pt")
     parser.add_argument("smiles", nargs="+")
     args = parser.parse_args()
     try:
