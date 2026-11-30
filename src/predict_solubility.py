@@ -7,12 +7,18 @@ from threadpoolctl import threadpool_limits
 
 from pharmalab.ml.artifacts import load_model
 from pharmalab.ml.development import features_from_smiles
+from pharmalab.ml.runtime import call_with_model_runtime
 
 
 def predict_solubility(artifact: Path, smiles: list[str]) -> np.ndarray:
     artifact = Path(artifact)
     directory = artifact if artifact.is_dir() else artifact.parent
     info = json.loads((directory / "metadata.json").read_bytes())
+    backend = "torch" if "model.pt" in info.get("output_sha256", {}) else info.get("model_name")
+    return call_with_model_runtime(backend, _predict, artifact, directory, info, smiles)
+
+
+def _predict(artifact, directory, info, smiles):
     feature_set = info["feature_set"]
     if "model.pt" in info.get("output_sha256", {}):
         from pharmalab.dl.experiment import load_predictor

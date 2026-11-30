@@ -7,10 +7,15 @@ from sklearn.model_selection import ParameterGrid
 
 from pharmalab.ml.model_registry import experiment_matrix, get_model, get_parameter_grid, list_available_models
 from pharmalab.ml.preprocessing import build_model_pipeline, build_preprocessor
+from pharmalab.ml.runtime import call_with_model_runtime
 
 
 @pytest.mark.parametrize("name", list_available_models())
 def test_registered_estimators_support_regression_api(name):
+    call_with_model_runtime(name, check_estimator_api, name)
+
+
+def check_estimator_api(name):
     model = get_model(name, {})
     assert is_regressor(model)
     assert hasattr(clone(model), "predict")
@@ -77,6 +82,10 @@ def test_repeated_ridge_fits_and_joblib_round_trip(tmp_path):
     ("xgboost", "n_estimators"), ("catboost", "iterations"), ("lightgbm", "n_estimators"),
 ])
 def test_external_regressor_grid_search_and_serialization(tmp_path, name, rounds):
+    call_with_model_runtime(name, check_external_grid_search, tmp_path, name, rounds)
+
+
+def check_external_grid_search(tmp_path, name, rounds):
     from sklearn.model_selection import GridSearchCV, GroupKFold
 
     rng = np.random.default_rng(42)
