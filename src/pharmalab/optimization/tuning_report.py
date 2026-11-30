@@ -173,7 +173,25 @@ def finalize_candidate(row, config, artifacts, reports, resume):
                 _previous(row, draft, directory)
                 _seal(draft, signature)
                 _publish(draft, directory)
-    draw_search(study, row, reports / "tuning" / name)
+    figure_dir = reports / "tuning" / name
+    draw_search(study, row, figure_dir)
+    record_convergence(study, directory, figure_dir)
+
+
+def record_convergence(study, directory, report_directory):
+    observed = study.user_attrs.get("observed_convergence_warnings", {})
+    records = []
+    for trial in study.trials:
+        for event in trial.user_attrs.get("convergence_warnings", observed.get(str(trial.number), [])):
+            records.append({"trial": trial.number, "fold": event["fold"], "message": event["message"],
+                            "is_best_trial": trial.number == study.best_trial.number})
+    columns = ["trial", "fold", "message", "is_best_trial"]
+    table = pd.DataFrame(records, columns=columns)
+    table.to_csv(report_directory / "convergence_warnings.csv", index=False)
+    count = table.groupby("trial").size()
+    trials = study.trials_dataframe()
+    trials["convergence_warning_count"] = trials.number.map(count).fillna(0).astype(int)
+    trials.to_csv(directory / "trials.csv", index=False)
 
 
 def draw_search(study, row, directory):

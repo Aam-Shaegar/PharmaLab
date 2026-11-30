@@ -59,3 +59,19 @@ def test_failed_trial_remains_visible(tmp_path):
     with pytest.raises(RuntimeError):
         run_optimization(study, fail, 1)
     assert study.trials[0].state == optuna.trial.TrialState.FAIL
+
+
+def test_nonfatal_convergence_diagnostic_keeps_numeric_objective(tmp_path):
+    import warnings
+    from sklearn.exceptions import ConvergenceWarning
+    study = create_study("warning", str(tmp_path / "study.db"), 42)
+
+    def objective(trial):
+        trial.set_user_attr("folds", [{"fold": 0}])
+        warnings.warn("solver limit", ConvergenceWarning)
+        return 1.25
+
+    with pytest.warns(ConvergenceWarning):
+        run_optimization(study, objective, 1)
+    assert study.best_value == 1.25
+    assert study.best_trial.user_attrs["convergence_warnings"] == [{"fold": 1, "message": "solver limit"}]

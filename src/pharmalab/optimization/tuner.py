@@ -1,11 +1,13 @@
 import fcntl
 import hashlib
 import json
+import warnings
 from functools import partial
 from pathlib import Path
 
 import optuna
 from optuna.trial import TrialState
+from sklearn.exceptions import ConvergenceWarning
 
 from ..dl.source import ExperimentSource
 from ..schema import PROJECT_ROOT
@@ -22,6 +24,27 @@ def create_study(study_name: str, storage_path: str, seed: int, *, startup_trial
                                direction="minimize", load_if_exists=True)
 
 
+def _record_warnings(trial, objective):
+    records = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("always", ConvergenceWarning)
+        previous = warnings.showwarning
+
+        def report(message, category, filename, lineno, file=None, line=None):
+            if issubclass(category, ConvergenceWarning):
+                records.append({"fold": len(trial.user_attrs.get("folds", [])), "message": str(message)})
+            previous(message, category, filename, lineno, file, line)
+
+        warnings.showwarning = report
+        try:
+            return objective(trial)
+        except (ValueError, ArithmeticError, RuntimeError) as exc:
+            trial.set_user_attr("error", f"{type(exc).__name__}: {exc}")
+            raise
+        finally:
+            trial.set_user_attr("convergence_warnings", records)
+
+
 def run_optimization(study, objective, n_trials: int) -> dict:
     if type(n_trials) is not int or n_trials < 1:
         raise ValueError("Число trials должно быть положительным")
@@ -31,7 +54,7 @@ def run_optimization(study, objective, n_trials: int) -> dict:
     if finished > n_trials:
         raise ValueError("История исследования превышает заданный бюджет")
     if n_trials > finished:
-        study.optimize(objective, n_trials=n_trials - finished, n_jobs=1, catch=(FloatingPointError, ValueError))
+        study.optimize(partial(_record_warnings, objective=objective), n_trials=n_trials - finished, n_jobs=1, catch=(FloatingPointError, ValueError))
     if not study.get_trials(states=(TrialState.COMPLETE,)):
         raise RuntimeError(f"Исследование {study.study_name} не содержит успешных попыток")
     return {"best_number": study.best_trial.number, "value": study.best_value, "params": study.best_params}
