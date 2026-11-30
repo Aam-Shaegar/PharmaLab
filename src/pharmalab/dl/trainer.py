@@ -81,7 +81,7 @@ def validate_one_epoch(model: nn.Module, dataloader, criterion, device: torch.de
 
 def fit_model(model: nn.Module, train_loader, validation_loader, config: dict, device: torch.device, *,
               criterion=None, epochs=None, checkpoint_dir=None, signature=None, resume=False,
-              target_by_id=None) -> dict:
+              target_by_id=None, epoch_callback=None) -> dict:
     started_at = perf_counter()
     previous_fit_seconds = 0.
     p = config["optimizer"]
@@ -135,6 +135,8 @@ def fit_model(model: nn.Module, train_loader, validation_loader, config: dict, d
                         **{k: train[k] for k in ("mean_gradient_norm", "max_gradient_norm", "gradient_clip_count",
                                                  "samples_processed", "optimizer_steps")},
                         "epoch_time_seconds": perf_counter() - epoch_start})
+        if epoch_callback is not None:
+            epoch_callback(history[-1])
         if config.get("verbose", False):
             val_mae = f"{val['mae']:.6f}" if val else "—"
             print(f"{epoch:5d}  {train['loss']:10.6f}  {val_mae:>9}  {lr:9.6f}  "
