@@ -5,6 +5,7 @@ import pytest
 from pharmalab.ml.report import (
     DIAGNOSTIC, _predictions, error_by_group, nearest_analogues, rank_models,
 )
+from pharmalab.ml.evaluator import prediction_table
 
 
 def score(model, features, mae, rmse=1.5, cv=1, size=32):
@@ -61,7 +62,7 @@ def test_group_boundaries_disjoint_and_bias_sign():
 def test_prediction_join_checks_targets_coverage_and_values(tmp_path):
     path = tmp_path / "pred.csv"
     targets = pd.Series([.5, 2.], index=pd.Index([5, 9], name="row_id"))
-    frame = pd.DataFrame({"row_id": [9, 5], "actual_logs": [2., .5], "predicted_logs": [3., 1.]})
+    frame = prediction_table(np.array([9, 5]), np.array([2., .5]), np.array([3., 1.]))
     frame.to_csv(path, index=False)
     pred = _predictions(path, targets)
     assert pred.index.tolist() == [5, 9]
@@ -71,6 +72,23 @@ def test_prediction_join_checks_targets_coverage_and_values(tmp_path):
         altered.to_csv(path, index=False)
         with pytest.raises(ValueError):
             _predictions(path, targets)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_predictions_restore_original_precision_and_verify_saved_residual(tmp_path, dtype):
+    predictions = np.array([-5.7470894, -3.801972, 0.11234567891], dtype=dtype)
+    targets = pd.Series([-3.9244090954, -4.4543816995, 0.54], index=pd.Index([3, 20, 25], name="row_id"))
+    frame = prediction_table(targets.index, targets.to_numpy(), predictions)
+    path = tmp_path / "validation_predictions.csv"
+    frame.to_csv(path, index=False)
+    reconstructed = _predictions(path, targets)
+    np.testing.assert_array_equal(reconstructed.predicted_logs, predictions.astype(np.float64))
+    np.testing.assert_array_equal(reconstructed.residual, targets - predictions.astype(np.float64))
+    frame.loc[0, "residual"] = np.nextafter(frame.at[0, "residual"], 0)
+    frame["absolute_error"] = frame["residual"].abs()
+    frame.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="прогнозы расходятся с остатками"):
+        _predictions(path, targets)
 
 
 def test_complete_report_outputs_and_external_diagnostic_ineligible(tmp_path):
@@ -99,7 +117,7 @@ def test_complete_report_outputs_and_external_diagnostic_ineligible(tmp_path):
         directory = tmp_path / "models" / model / features
         directory.mkdir(parents=True)
         for actual, name in [(train_y, "oof_predictions.csv"), (val["actual_logs"], "validation_predictions.csv")]:
-            pd.DataFrame({"actual_logs": actual, "predicted_logs": actual + offset}).to_csv(directory / name)
+            prediction_table(actual.index, actual, actual + offset).to_csv(directory / name, index=False)
         measured = calculate_metrics(val.actual_logs, val.actual_logs + offset)
         metrics = {k: 1. for k in SCORE_FIELDS}
         metrics.update(status="success", validation_mae=measured["mae"], validation_rmse=measured["rmse"],

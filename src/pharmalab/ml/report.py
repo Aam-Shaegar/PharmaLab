@@ -68,15 +68,23 @@ def validation_context(root: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.Serie
 
 
 def _predictions(path: Path, expected: pd.Series) -> pd.DataFrame:
-    pred = pd.read_csv(path, usecols=["row_id", "actual_logs", "predicted_logs"]).set_index("row_id")
+    numeric = ("actual_logs", "predicted_logs", "residual", "absolute_error")
+    pred = pd.read_csv(path, usecols=["row_id", *numeric],
+                       converters=dict.fromkeys(numeric, float)).set_index("row_id")
     if (not pd.api.types.is_integer_dtype(pred.index.dtype) or not pred.index.is_unique or
             not pred.index.sort_values().equals(expected.index.sort_values())):
         raise ValueError(f"{path.name}: прогнозы не покрывают заданную выборку ровно один раз")
     pred = pred.loc[expected.index]
-    if not np.isfinite(pred.to_numpy()).all() or not np.allclose(pred["actual_logs"], expected, rtol=0, atol=1e-12):
+    if not np.isfinite(pred.to_numpy()).all() or not np.array_equal(pred["actual_logs"], expected):
         raise ValueError(f"{path.name}: неверные значения LogS или нечисловой прогноз")
-    pred["residual"] = expected - pred["predicted_logs"]
-    pred["absolute_error"] = pred["residual"].abs()
+    if not np.array_equal(pred["absolute_error"], pred["residual"].abs()):
+        raise ValueError(f"{path.name}: абсолютная ошибка расходится с остатком")
+    predicted = pred["predicted_logs"].to_numpy()
+    if not np.array_equal(expected - predicted, pred["residual"]):
+        predicted = predicted.astype(np.float32).astype(np.float64)
+        if not np.array_equal(expected - predicted, pred["residual"]):
+            raise ValueError(f"{path.name}: сохранённые прогнозы расходятся с остатками")
+        pred["predicted_logs"] = predicted
     return pred
 
 

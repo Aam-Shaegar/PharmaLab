@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+from threadpoolctl import threadpool_limits
 
 from pharmalab.ml.artifacts import load_model
 from pharmalab.ml.development import features_from_smiles
@@ -16,7 +17,10 @@ def predict_solubility(artifact: Path, smiles: list[str]) -> np.ndarray:
     x = features_from_smiles(smiles, info["feature_set"])
     if x.shape[1] != info["feature_count"]:
         raise ValueError("Ширина признаков расходится с манифестом модели")
-    predictions = np.asarray(model.predict(x), dtype=np.float64)
+    params = model.get_params()
+    threads = params.get("model__thread_count") or params.get("model__n_jobs") or 4
+    with threadpool_limits(limits=threads):
+        predictions = np.asarray(model.predict(x), dtype=np.float64)
     if predictions.shape != (len(x),) or not np.isfinite(predictions).all():
         raise ValueError("Модель вернула некорректный прогноз LogS")
     return predictions
