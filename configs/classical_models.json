@@ -1,0 +1,99 @@
+{
+  "experiment_version": "1.0",
+  "split_method": "hybrid_scaffold",
+  "random_seed": 42,
+  "device": "cpu",
+  "model_threads": 4,
+  "parallel_experiments": 1,
+  "cv_folds": 3,
+  "cv_group_column": "structural_group_id",
+  "primary_metric": "mae",
+  "secondary_metrics": ["rmse", "r2", "median_absolute_error", "mean_bias"],
+  "feature_sets": ["descriptors", "morgan", "combined"],
+  "scale_descriptors": true,
+  "scale_fingerprints": false,
+  "scale_target": false,
+  "use_sample_weights": false,
+  "allow_test_evaluation": false,
+  "models": {
+    "dummy_mean": {
+      "params": {"strategy": "mean"},
+      "grid": {}
+    },
+    "dummy_median": {
+      "params": {"strategy": "median"},
+      "grid": {}
+    },
+    "esol_fixed_rdkit_approx": {
+      "params": {},
+      "grid": {}
+    },
+    "esol_refit": {
+      "params": {"fit_intercept": true},
+      "grid": {}
+    },
+    "linear_regression": {
+      "params": {"fit_intercept": true},
+      "grid": {}
+    },
+    "ridge": {
+      "params": {"solver": "lsqr", "max_iter": 10000, "tol": 0.000001, "fit_intercept": true},
+      "grid": {"alpha": [0.1, 1.0, 10.0, 100.0]}
+    },
+    "lasso": {
+      "params": {"max_iter": 20000, "tol": 0.0001, "selection": "cyclic", "fit_intercept": true},
+      "grid": {"alpha": [0.001, 0.01, 0.1]}
+    },
+    "elastic_net": {
+      "params": {"max_iter": 20000, "tol": 0.0001, "selection": "cyclic"},
+      "grid": {"alpha": [0.001, 0.01, 0.1], "l1_ratio": [0.2, 0.8]}
+    },
+    "knn": {
+      "params": {"metric": "euclidean", "algorithm": "brute", "n_jobs": 4},
+      "grid": {"n_neighbors": [3, 5, 10], "weights": ["uniform", "distance"]}
+    },
+    "tanimoto_knn": {
+      "params": {},
+      "grid": {"n_neighbors": [3, 5, 10], "similarity_power": [0.0, 2.0]}
+    },
+    "svr": {
+      "params": {"kernel": "rbf", "gamma": "scale", "cache_size": 1024, "tol": 0.001},
+      "grid": {"C": [1.0, 10.0, 100.0], "epsilon": [0.1, 0.2]}
+    },
+    "random_forest": {
+      "params": {"n_estimators": 300, "bootstrap": true, "criterion": "squared_error", "random_state": 42, "n_jobs": 4},
+      "grid": {"max_depth": [16, null], "min_samples_leaf": [1, 3], "max_features": [0.3, 0.7]}
+    },
+    "extra_trees": {
+      "params": {"n_estimators": 300, "bootstrap": false, "criterion": "squared_error", "random_state": 42, "n_jobs": 4},
+      "grid": {"max_depth": [16, null], "min_samples_leaf": [1, 3], "max_features": [0.3, 0.7]}
+    },
+    "gradient_boosting": {
+      "params": {"min_samples_leaf": 3, "max_features": "sqrt", "subsample": 0.8, "loss": "squared_error", "random_state": 42},
+      "grid": {"n_estimators": [150, 300], "learning_rate": [0.03, 0.1], "max_depth": [2, 4]}
+    },
+    "xgboost": {
+      "params": {
+        "objective": "reg:squarederror", "learning_rate": 0.05, "min_child_weight": 3,
+        "subsample": 0.8, "colsample_bytree": 0.8, "reg_alpha": 0.0, "reg_lambda": 1.0,
+        "tree_method": "hist", "device": "cpu", "random_state": 42, "n_jobs": 4
+      },
+      "grid": {"n_estimators": [300, 600], "max_depth": [4, 6]}
+    },
+    "catboost": {
+      "params": {
+        "learning_rate": 0.05, "l2_leaf_reg": 3.0, "loss_function": "RMSE", "eval_metric": "MAE",
+        "task_type": "CPU", "random_seed": 42, "thread_count": 4, "verbose": false, "allow_writing_files": false
+      },
+      "grid": {"iterations": [300, 600], "depth": [4, 6]}
+    },
+    "lightgbm": {
+      "params": {
+        "objective": "regression", "learning_rate": 0.05, "max_depth": 6, "subsample": 0.8,
+        "subsample_freq": 1, "colsample_bytree": 0.8, "reg_lambda": 1.0, "random_state": 42,
+        "n_jobs": 4, "deterministic": true, "force_col_wise": true, "verbosity": -1
+      },
+      "grid": {"n_estimators": [300, 600], "num_leaves": [15, 31], "min_child_samples": [10, 30]}
+    }
+  }
+}

@@ -8,12 +8,19 @@ version = "0.1.0"
 description = "Подготовка молекулярных структур для прогноза водной растворимости"
 requires-python = ">=3.12"
 dependencies = [
+    "catboost==1.2.10",
+    "joblib==1.6.0",
+    "lightgbm==4.7.0",
     "matplotlib>=3.11,<4",
     "numpy>=2.3,<3",
     "pandas>=3.1,<4",
+    "psutil==7.2.2",
     "rdkit==2026.9.1",
     "scipy>=1.17,<2",
+    "scikit-learn==1.9.1",
     "seaborn>=0.13,<0.14",
+    "threadpoolctl==3.8.0",
+    "xgboost==3.4.1",
 ]
 
 [tool.setuptools.packages.find]

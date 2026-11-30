@@ -38,3 +38,5 @@ dist/
 !/data/processed/splits/hybrid_scaffold/validation_ids.npy
 !/data/processed/splits/hybrid_scaffold/test_ids.npy
 /reports/
+/artifacts/
+/catboost_info/
