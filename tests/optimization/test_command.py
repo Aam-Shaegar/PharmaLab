@@ -38,3 +38,15 @@ def test_seed_override_applies_to_randomized_blocks():
     settings = configuration(DEFAULT_CONFIG, 12)
     assert [settings[k]["seed"] for k in ("search", "bootstrap", "learning_curves")] == [12, 12, 12]
     assert settings["allow_test_evaluation"] is False
+
+
+def test_independent_modes_can_initialize_same_protocol(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    source = SimpleNamespace(provenance={"dataset_sha256": "a", "cv_folds_sha256": "b"})
+    config = configuration(DEFAULT_CONFIG)
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        futures = [workers.submit(bind_protocol, config, source, tmp_path) for _ in range(12)]
+        for f in futures:
+            f.result()
+    assert json.loads((tmp_path / "protocol.json").read_bytes())["dataset_sha256"] == "a"

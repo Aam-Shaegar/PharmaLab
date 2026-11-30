@@ -57,9 +57,10 @@ def _atomic_text(path, text):
 
 
 @contextmanager
-def _lock(path):
+def _lock(path, *, wait=False):
     with path.open("a") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        operation = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
+        fcntl.flock(stream, operation)
         yield
 
 
@@ -68,7 +69,7 @@ def bind_protocol(config, source, artifacts):
     identity = dict(source.provenance, config_sha256=hashlib.sha256(payload).hexdigest(),
                     experiment_version=config["experiment_version"], test_evaluated=False)
     path = artifacts / "protocol.json"
-    with _lock(artifacts / ".protocol.lock"):
+    with _lock(artifacts / ".protocol.lock", wait=True):
         if path.exists() and json.loads(path.read_bytes()) != identity:
             raise ValueError("Данные или политика эксперимента изменились. Для нового опыта укажите отдельный --output-dir")
         if not path.exists():
