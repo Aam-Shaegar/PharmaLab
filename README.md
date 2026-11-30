@@ -1,6 +1,6 @@
 # PharmaLab
 
-PharmaLab готовит экспериментальные данные для прогноза водной растворимости по структуре соединения. Для каждого SMILES рассчитываются 17 дескрипторов и бинарный отпечаток Morgan. Оба представления связаны с измеренным LogS по номеру строки в AqSolDB.
+PharmaLab прогнозирует водную растворимость по SMILES. Классические модели регрессии обучаются на экспериментальных значениях LogS из AqSolDB. Для сравнения моделей используются 17 дескрипторов RDKit, 2 048 битов Morgan и объединение этих признаков.
 
 ## Воспроизведение
 
@@ -10,6 +10,7 @@ PharmaLab готовит экспериментальные данные для 
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python -m pip install --no-build-isolation --no-deps -e .
 python scripts/fetch_data.py
 python src/validate_dataset.py
 python src/explore.py
@@ -21,7 +22,7 @@ python src/build_splits.py
 python -m pytest tests/ -v
 ```
 
-Для импорта пакета в Python установите его в это же окружение командой `python -m pip install --no-build-isolation --no-deps -e .`.
+Для XGBoost и LightGBM на macOS с Apple Silicon требуется OpenMP. При отсутствии `libomp` установите её командой `brew install libomp`.
 
 | Команда | Результат |
 | --- | --- |
@@ -66,6 +67,18 @@ X_val, y_val, val_ids = load_split("validation", "descriptors")
 Загрузчик сопоставляет признаки и LogS по исходному `row_id`. Доступны `descriptors`, `morgan` и `combined`. В каждом случае признаки описывают исходную химическую форму. Параметры масштабирования подбираются на Train. [Пример масштабирования](docs/feature_scaling.md)
 
 Индексы основного протокола фиксируются в Git. Загрузчик сверяет их с опубликованными SHA-256. Validation используется для выбора признаков и моделей, Test зарезервирован для финальной оценки. Сравнительный протокол использует часть молекул основного Test при обучении, поэтому эксперименты с ним проводятся после основной оценки. Ранее выполненный EDA охватывал весь AqSolDB, что ограничивает независимость внутреннего Test.
+
+## Классические модели
+
+Быстрая проверка, подбор одной модели и полный эксперимент запускаются из корня проекта.
+
+```sh
+python -m src.benchmark_classical --mode smoke
+python -m src.benchmark_classical --model ridge --features descriptors --mode tune --resume
+python -m src.benchmark_classical --model all --features all --mode tune --resume
+```
+
+Для подбора используются три структурных фолда внутри Train. Регрессоры сравниваются по MAE на основной Validation. Сводная таблица записывается в `reports/classical/leaderboard.csv`, анализ ошибок и графики — рядом с ней. В поле `artifact_path` указан каталог обученной модели. Для прогноза передайте этот каталог параметру `--artifact` команды `python -m src.predict_solubility`, затем один или несколько SMILES. Выходное поле `predicted_logs` выражает десятичный логарифм растворимости в моль/л. [Протокол и результаты](docs/classical_models.md)
 
 ## Исследовательские наборы признаков
 
