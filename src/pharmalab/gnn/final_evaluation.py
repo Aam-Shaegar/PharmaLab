@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..dl.checkpoints import atomic_path
 from ..dl.source import ExperimentSource
 from ..features import FEATURE_NAMES
 from ..ml.report import nearest_analogues
@@ -38,6 +39,13 @@ def graph_candidates(root):
     candidates = []
     for role, row in (("best_gnn", pure.iloc[0]), ("hybrid", board[board.model_name == "hybrid"].iloc[0])):
         folder = Path(row.artifact_path).parent
+        metadata = json.loads(project_file(root, str(folder / "metadata.json")).read_bytes())
+        cfg = json.loads((root / "configs/gnn.json").read_bytes())
+        sig = metadata["signature"]
+        if (metadata["training_scope"] != "train_only" or metadata["test_evaluated"] is not False
+                or sig["config"] != cfg or sig["fold"] is not None or sig["variant"] != "full"
+                or sig["model"]["architecture"] != row.model_name or sig["model"]["depth"] != int(row.depth)):
+            raise ValueError(f"Графовый кандидат расходится с основным протоколом: {row.model_id}")
         names = ["model.pt", "model_config.json", "graph_feature_schema.json", "metadata.json",
                  "oof_predictions.csv", "validation_predictions.csv"]
         if role == "hybrid":
@@ -145,6 +153,16 @@ def verify_freeze(root, config):
     return protocol
 
 
+def publish_freeze(config, manifest, protocol):
+    if config.is_file():
+        if json.loads(config.read_bytes()) != protocol:
+            raise ValueError("Этот файл уже фиксирует другой эксперимент. Опубликованный Test-протокол сохранён")
+    else:
+        write_json(config, protocol)
+    with atomic_path(manifest) as draft:
+        draft.write_bytes(config.read_bytes())
+
+
 def freeze_candidates(root, config):
     from .final_candidates import tabular_candidates, validate_tabular_candidates
     directory = root / "artifacts/final"
@@ -181,11 +199,17 @@ def freeze_candidates(root, config):
                 comparisons.append([a, b])
         calibration = directory / "calibration.json"
         write_json(calibration, calibrate(root, candidates, source))
+        rankings = []
+        for source_name, snapshot in (("reports/gnn/leaderboard.csv", "graph_leaderboard.csv"),
+                                      ("reports/optimization/final_leaderboard.csv", "tabular_leaderboard.csv")):
+            path = directory / snapshot
+            with atomic_path(path) as draft:
+                draft.write_bytes((root / source_name).read_bytes())
+            rankings.append(str(path.relative_to(root)))
         inputs = ["configs/hybrid_scaffold_ids.json", "configs/hybrid_scaffold_cv.json", "configs/graph_features.json",
                   "configs/gnn.json", "configs/optimization.json", "data/processed/splits/hybrid_scaffold/manifest.json",
                   "data/processed/splits/parent_grouped_random/manifest.json", "data/processed/graph_manifest.json",
-                  "reports/gnn/leaderboard.csv",
-                  "reports/optimization/final_leaderboard.csv", str(calibration.relative_to(root))]
+                  *rankings, str(calibration.relative_to(root))]
         protocol = {"evaluation_version": "1.0", "split_method": "hybrid_scaffold", "training_scope": "train_only",
                     "primary_model": primary, "candidate_artifacts": candidates, "primary_metric": "mae",
                     "secondary_metrics": METRICS, "bootstrap_resamples": 2000, "confidence_level": .95,
@@ -195,8 +219,7 @@ def freeze_candidates(root, config):
                     "random_comparison": {"method": "parent_grouped_random", "candidate": roles["best_classical"],
                                           "training_scope": "train_only", "refit_same_parameters": True}}
         validate_protocol(protocol)
-        write_json(config, protocol)
-        write_json(directory / "frozen_candidates.json", protocol)
+        publish_freeze(config, directory / "frozen_candidates.json", protocol)
         return protocol
 
 

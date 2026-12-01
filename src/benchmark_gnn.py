@@ -64,6 +64,10 @@ def main(argv=None):
     if args.architecture == "atom_pooling" and args.depth == "5":
         parser.error("Контрольная модель использует три блока")
     GraphExperiment(PROJECT_ROOT, run, config, device, args.resume).benchmark(args.architecture, args.depth, args.mode)
+    if args.mode in ("full", "ablation"):
+        from pharmalab.gnn.analysis import run_analysis
+        section = "leaderboard" if args.mode == "full" else "ablation"
+        run_analysis(PROJECT_ROOT, run, PROJECT_ROOT / "reports/gnn", section)
 
 
 if __name__ == "__main__":

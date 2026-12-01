@@ -102,3 +102,14 @@ def test_report_retry_reuses_frozen_predictions_and_observations(tmp_path, monke
     assert calls == ["predict", "unblind", "report", "report"]
     with pytest.raises(ValueError, match="закрыто"):
         final.freeze_candidates(tmp_path, config)
+
+
+def test_reproduction_preserves_published_test_protocol(tmp_path):
+    config, protocol = create_protocol(tmp_path)
+    published = config.read_bytes()
+    copy_path = tmp_path / "restored_manifest.json"
+    final.publish_freeze(config, copy_path, protocol)
+    assert copy_path.read_bytes() == published
+    with pytest.raises(ValueError, match="другой эксперимент"):
+        final.publish_freeze(config, copy_path, {**protocol, "primary_model": "different"})
+    assert copy_path.read_bytes() == config.read_bytes() == published
