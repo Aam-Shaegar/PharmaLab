@@ -23,8 +23,12 @@ def _forward(model, features, targets, criterion):
     return pred, loss
 
 
+def _tabular_batch(batch, device):
+    return batch["features"].to(device), batch["target"].to(device)
+
+
 def train_one_epoch(model: nn.Module, dataloader, optimizer, criterion, device: torch.device,
-                    max_grad_norm: float = 5.0) -> dict:
+                    max_grad_norm: float = 5.0, *, unpack_batch=_tabular_batch) -> dict:
     if not np.isfinite(max_grad_norm) or max_grad_norm <= 0:
         raise ValueError("Порог ограничения градиента должен быть положительным и конечным")
     model.train()
@@ -34,8 +38,7 @@ def train_one_epoch(model: nn.Module, dataloader, optimizer, criterion, device: 
     loss_sum, absolute_sum = 0., 0.
     norms = []
     for batch in dataloader:
-        features = batch["features"].to(device)
-        targets = batch["target"].to(device)
+        features, targets = unpack_batch(batch, device)
         optimizer.zero_grad(set_to_none=True)
         predictions, loss = _forward(model, features, targets, criterion)
         loss.backward()
@@ -57,13 +60,13 @@ def train_one_epoch(model: nn.Module, dataloader, optimizer, criterion, device: 
 
 
 @torch.inference_mode()
-def validate_one_epoch(model: nn.Module, dataloader, criterion, device: torch.device, *, target_by_id=None) -> dict:
+def validate_one_epoch(model: nn.Module, dataloader, criterion, device: torch.device, *, target_by_id=None, unpack_batch=_tabular_batch) -> dict:
     model.eval()
     row_ids, outputs = [], []
     loss_sum = 0.
     for batch in dataloader:
-        targets = batch["target"].to(device)
-        pred, loss = _forward(model, batch["features"].to(device), targets, criterion)
+        features, targets = unpack_batch(batch, device)
+        pred, loss = _forward(model, features, targets, criterion)
         row_ids.append(batch["row_id"])
         outputs.append(pred[:, 0])
         loss_sum += loss * len(targets)
@@ -81,7 +84,9 @@ def validate_one_epoch(model: nn.Module, dataloader, criterion, device: torch.de
 
 def fit_model(model: nn.Module, train_loader, validation_loader, config: dict, device: torch.device, *,
               criterion=None, epochs=None, checkpoint_dir=None, signature=None, resume=False,
-              target_by_id=None, epoch_callback=None) -> dict:
+              target_by_id=None, epoch_callback=None, train_epoch=None, validate_epoch=None) -> dict:
+    train_epoch = train_one_epoch if train_epoch is None else train_epoch
+    validate_epoch = validate_one_epoch if validate_epoch is None else validate_epoch
     started_at = perf_counter()
     previous_fit_seconds = 0.
     p = config["optimizer"]
@@ -122,10 +127,10 @@ def fit_model(model: nn.Module, train_loader, validation_loader, config: dict, d
         synchronize_device(device)
         epoch_start = perf_counter()
         lr = optimizer.param_groups[0]["lr"]
-        train = train_one_epoch(model, train_loader, optimizer, criterion, device, config["training"]["gradient_clip_norm"])
+        train = train_epoch(model, train_loader, optimizer, criterion, device, config["training"]["gradient_clip_norm"])
         val = {}
         if stopper is not None:
-            val = validate_one_epoch(model, validation_loader, criterion, device, target_by_id=target_by_id)
+            val = validate_epoch(model, validation_loader, criterion, device, target_by_id=target_by_id)
             stopper.step(val["mae"], epoch, model)
         scheduler.step()
         synchronize_device(device)
@@ -134,7 +139,7 @@ def fit_model(model: nn.Module, train_loader, validation_loader, config: dict, d
                         "validation_rmse": val.get("rmse"), "validation_r2": val.get("r2"), "learning_rate": lr,
                         **{k: train[k] for k in ("mean_gradient_norm", "max_gradient_norm", "gradient_clip_count",
                                                  "samples_processed", "optimizer_steps")},
-                        "epoch_time_seconds": perf_counter() - epoch_start})
+                        **train.get("throughput", {}), "epoch_time_seconds": perf_counter() - epoch_start})
         if epoch_callback is not None:
             epoch_callback(history[-1])
         if config.get("verbose", False):

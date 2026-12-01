@@ -23,6 +23,7 @@ dependencies = [
     "shap==0.54.1",
     "threadpoolctl==3.8.0",
     "torch==2.15.0",
+    "torch-geometric==2.8.1",
     "xgboost==3.4.1",
 ]
 
