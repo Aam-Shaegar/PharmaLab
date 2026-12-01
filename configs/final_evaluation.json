@@ -1,0 +1,448 @@
+{
+  "evaluation_version": "1.0",
+  "split_method": "hybrid_scaffold",
+  "training_scope": "train_only",
+  "primary_model": "stage12:ensemble_weighted:mixed",
+  "candidate_artifacts": [
+    {
+      "id": "stage10:dummy_median:dummy",
+      "roles": [
+        "dummy_median"
+      ],
+      "family": "baseline",
+      "model_name": "dummy_median",
+      "feature_set": "dummy",
+      "model_dir": "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy",
+      "artifact_files": [
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/metadata.json",
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/metrics.json",
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/model.joblib",
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/oof_predictions.csv",
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/validation_predictions.csv"
+      ],
+      "oof_path": "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/oof_predictions.csv",
+      "validation_path": "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/validation_predictions.csv",
+      "member_oof": [],
+      "validation_mae": 1.9764054228512025,
+      "validation_rmse": 2.401725001795575,
+      "cv_mae": 1.8618558292862153,
+      "oof_mae": 1.8618077626725076,
+      "group_macro_mae": 1.9779441482297362,
+      "performance": {
+        "fit_time_seconds": 0.00014090538024902344,
+        "inference_p95_ms": 0.009168116957880557,
+        "smiles_inference_p95_ms": 0.13257291866466403,
+        "model_size_bytes": 403
+      },
+      "sha256": {
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/metadata.json": "189ae26d35332ab352b3266819ec76cd7ab2645cccc0c25d16e540d1de4ac371",
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/metrics.json": "d92d35608d83c1541e4362fca81a6c6a07f3bb5da653a67ab6dc430bc91a6670",
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/model.joblib": "3f369f42514469f03f8bf65b836004296b98cc525a7344af6ac4361242a151f7",
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/oof_predictions.csv": "1329ce30ac600a0dc27c8744c63959528c6710710c134c6f7ad4940754ba4dfb",
+        "artifacts/classical/tune-2d06f8e11cebd61d/dummy_median/dummy/validation_predictions.csv": "94305a677ab4f64bb8bc1043bc1569d938d7833406148831cb40bef074d20984"
+      }
+    },
+    {
+      "id": "stage10:esol_refit:esol",
+      "roles": [
+        "esol_refit"
+      ],
+      "family": "baseline",
+      "model_name": "esol_refit",
+      "feature_set": "esol",
+      "model_dir": "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol",
+      "artifact_files": [
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/metadata.json",
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/metrics.json",
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/model.joblib",
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/oof_predictions.csv",
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/validation_predictions.csv"
+      ],
+      "oof_path": "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/oof_predictions.csv",
+      "validation_path": "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/validation_predictions.csv",
+      "member_oof": [],
+      "validation_mae": 1.3972863119258372,
+      "validation_rmse": 1.776313918568453,
+      "cv_mae": 1.320802629677919,
+      "oof_mae": 1.3207874671756448,
+      "group_macro_mae": 1.402572289104254,
+      "performance": {
+        "fit_time_seconds": 0.00038909912109375,
+        "inference_p95_ms": 0.03092020924668759,
+        "smiles_inference_p95_ms": 0.4956770833814516,
+        "model_size_bytes": 611
+      },
+      "sha256": {
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/metadata.json": "4e253b7269ef1190e72599408d4fe6cc69ce0cf72938f984eb3089b68a5e0a8f",
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/metrics.json": "bb2219bd57f4384998fcb954cfb48dbed2e1314327e823ba6372644e84598c07",
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/model.joblib": "21e82292fc9ca4e54ece4f303386a17a3dc98df23b3cf53f1d40259d52a3906a",
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/oof_predictions.csv": "50767c1e9f2a45dd9abc6bb390bec7171e81eb1423dcba15634dfab6a7a80f30",
+        "artifacts/classical/tune-2d06f8e11cebd61d/esol_refit/esol/validation_predictions.csv": "4addde8b1d4af0bab9a69d7df60cd692a64e095d825a1e829b7bf49dd79b817c"
+      }
+    },
+    {
+      "id": "stage12:xgboost:combined",
+      "roles": [
+        "best_classical"
+      ],
+      "family": "tree",
+      "model_name": "xgboost",
+      "feature_set": "combined",
+      "model_dir": "artifacts/optimization/xgboost/model",
+      "artifact_files": [
+        "artifacts/optimization/xgboost/metadata.json",
+        "artifacts/optimization/xgboost/metrics.json",
+        "artifacts/optimization/xgboost/model/metadata.json",
+        "artifacts/optimization/xgboost/model/model.joblib",
+        "artifacts/optimization/xgboost/oof_predictions.csv",
+        "artifacts/optimization/xgboost/validation_predictions.csv"
+      ],
+      "oof_path": "artifacts/optimization/xgboost/oof_predictions.csv",
+      "validation_path": "artifacts/optimization/xgboost/validation_predictions.csv",
+      "member_oof": [],
+      "validation_mae": 0.7944012144253754,
+      "validation_rmse": 1.1563476678403137,
+      "cv_mae": 0.7871243375356625,
+      "oof_mae": 0.7871141065522886,
+      "group_macro_mae": 0.7950105104184607,
+      "performance": {
+        "fit_time_seconds": 2.016106083057821,
+        "inference_p95_ms": 0.1644583710003644,
+        "smiles_inference_p95_ms": 1.7553639598190784,
+        "model_size_bytes": 374179
+      },
+      "sha256": {
+        "artifacts/optimization/xgboost/metadata.json": "faf677fd669b8920a841000f7c74a3086f36ecfffb8e55714b3e3f855196d0cf",
+        "artifacts/optimization/xgboost/metrics.json": "23564448564b2b4fe0f562ae1218908fbcb6b9da6d567c8536a5abe37b51dc68",
+        "artifacts/optimization/xgboost/model/metadata.json": "5aec60f2b2e7b41c2bb43f9eae71d08cab64fcdf9a768c12fe1adb33947bc237",
+        "artifacts/optimization/xgboost/model/model.joblib": "bdd6190458dffc25c3ec371d97ff61a66677ad4bf614d1206eb85e4cf5e4c33f",
+        "artifacts/optimization/xgboost/oof_predictions.csv": "0031a8ba2f9eafab14b6c0d3fed6ee33936c6fa613eb85532692064991c64099",
+        "artifacts/optimization/xgboost/validation_predictions.csv": "708e4707ec58b095a29ba2fcd5d9e0042e10462aec848a1944d724e0439d3166"
+      }
+    },
+    {
+      "id": "stage11:mlp_large:descriptors",
+      "roles": [
+        "best_mlp"
+      ],
+      "family": "mlp",
+      "model_name": "mlp_large",
+      "feature_set": "descriptors",
+      "model_dir": "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final",
+      "artifact_files": [
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/metadata.json",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/metrics.json",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/model.pt",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/model_config.json",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/oof_predictions.csv",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/preprocessor.joblib",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/validation_predictions.csv"
+      ],
+      "oof_path": "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/oof_predictions.csv",
+      "validation_path": "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/validation_predictions.csv",
+      "member_oof": [],
+      "validation_mae": 0.8516206043112465,
+      "validation_rmse": 1.2313282421307266,
+      "cv_mae": 0.8846839457579598,
+      "oof_mae": 0.8846725348172219,
+      "group_macro_mae": 0.8520450825560704,
+      "performance": {
+        "fit_time_seconds": 4.3892059159697965,
+        "inference_p95_ms": 0.06043153698556125,
+        "smiles_inference_p95_ms": 1.3835232413839549,
+        "model_size_bytes": 188239
+      },
+      "sha256": {
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/metadata.json": "df14368b535746dc9e36da026f404aba8a41c04fa6c51a80cab869b2b552312d",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/metrics.json": "1281d7e501e2552afe03c4d7a081a6bacd0a151c1e9645703659667f89d41b27",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/model.pt": "acd56bee5c6b2b6a51f385f33dc7137d08daec0d7581fb8614da430fa290dd5c",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/model_config.json": "c1cebddf9a88709849f970e52309ffb309fb0023e0f519f4dc2c09b18f5768a9",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/oof_predictions.csv": "89f75ef1b2617e96f0bcb35a1ce9eb8ee5236729731793d1116f5e21f3fc9ccf",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/preprocessor.joblib": "4e3d1316657691857d89328e3fef912a58b178fcfc4bf22ff61bd9161469270c",
+        "artifacts/mlp/mlp-8bd05e1502bbdb2d/large/descriptors/final/validation_predictions.csv": "57a4439cae91088bb72421d1c1b2425d679d0f2ae03b0539d6f881c1c262a2ad"
+      }
+    },
+    {
+      "id": "stage12:ensemble_weighted:mixed",
+      "roles": [
+        "best_ensemble"
+      ],
+      "family": "ensemble",
+      "model_name": "ensemble_weighted",
+      "feature_set": "mixed",
+      "model_dir": "artifacts/optimization/ensemble/weighted",
+      "artifact_files": [
+        "artifacts/optimization/ensemble/weighted/ensemble_config.json",
+        "artifacts/optimization/ensemble/weighted/metadata.json",
+        "artifacts/optimization/ensemble/weighted/metrics.json",
+        "artifacts/optimization/ensemble/weighted/model_references.json",
+        "artifacts/optimization/ensemble/weighted/oof_predictions.csv",
+        "artifacts/optimization/ensemble/weighted/validation_predictions.csv",
+        "artifacts/optimization/ensemble/weighted/weights.json",
+        "artifacts/optimization/mlp_large/metadata.json",
+        "artifacts/optimization/mlp_large/metrics.json",
+        "artifacts/optimization/mlp_large/model/metadata.json",
+        "artifacts/optimization/mlp_large/model/model.pt",
+        "artifacts/optimization/mlp_large/model/model_config.json",
+        "artifacts/optimization/mlp_large/model/preprocessor.joblib",
+        "artifacts/optimization/mlp_large/oof_predictions.csv",
+        "artifacts/optimization/mlp_large/validation_predictions.csv",
+        "artifacts/optimization/svr/metadata.json",
+        "artifacts/optimization/svr/metrics.json",
+        "artifacts/optimization/svr/model/metadata.json",
+        "artifacts/optimization/svr/model/model.joblib",
+        "artifacts/optimization/svr/oof_predictions.csv",
+        "artifacts/optimization/svr/validation_predictions.csv",
+        "artifacts/optimization/xgboost/metadata.json",
+        "artifacts/optimization/xgboost/metrics.json",
+        "artifacts/optimization/xgboost/model/metadata.json",
+        "artifacts/optimization/xgboost/model/model.joblib",
+        "artifacts/optimization/xgboost/oof_predictions.csv",
+        "artifacts/optimization/xgboost/validation_predictions.csv"
+      ],
+      "oof_path": "artifacts/optimization/ensemble/weighted/oof_predictions.csv",
+      "validation_path": "artifacts/optimization/ensemble/weighted/validation_predictions.csv",
+      "member_oof": [
+        {
+          "id": "stage12:xgboost:combined",
+          "oof_path": "artifacts/optimization/xgboost/oof_predictions.csv",
+          "weight": 0.5
+        },
+        {
+          "id": "stage12:svr:combined",
+          "oof_path": "artifacts/optimization/svr/oof_predictions.csv",
+          "weight": 0.4
+        },
+        {
+          "id": "stage12:mlp_large:descriptors",
+          "oof_path": "artifacts/optimization/mlp_large/oof_predictions.csv",
+          "weight": 0.1
+        }
+      ],
+      "validation_mae": 0.7685553363626119,
+      "validation_rmse": 1.1108437145628338,
+      "cv_mae": 0.7637107729000169,
+      "oof_mae": 0.763700036512124,
+      "group_macro_mae": 0.7687145153592425,
+      "performance": {
+        "fit_time_seconds": 0.0041449160780757666,
+        "inference_p95_ms": 5.2254649286624035,
+        "smiles_inference_p95_ms": 6.364804512122646,
+        "model_size_bytes": 1413286
+      },
+      "sha256": {
+        "artifacts/optimization/ensemble/weighted/ensemble_config.json": "5ff408db1d8fe472107ecdf007ca08d0b86948c073a2382e965e33508527df49",
+        "artifacts/optimization/ensemble/weighted/metadata.json": "922ff13e153e630413fb1a7da7cd97aafdb8ed902fab7983af46e61178759971",
+        "artifacts/optimization/ensemble/weighted/metrics.json": "c3a9b950cccb7a03ecda8ad851022d6a1a8c1e0dac1acdcbd1823bdddfdf7f5d",
+        "artifacts/optimization/ensemble/weighted/model_references.json": "87d792d05ddc48d0593341969e36ee4a8a823ccfc3306eddbea658c185af48fc",
+        "artifacts/optimization/ensemble/weighted/oof_predictions.csv": "98365ad32d785d9919c909ecc509850cfd58f83cbdb44c522c53f8bd0db75435",
+        "artifacts/optimization/ensemble/weighted/validation_predictions.csv": "b5f59028dd941ccae49e05d993bed1a5d49e69234bf870a2b2133d87994b775d",
+        "artifacts/optimization/ensemble/weighted/weights.json": "f43df0809012f9681a8c95fd27f3b47d7b6ba3a789908a8ac687d7daade280b8",
+        "artifacts/optimization/mlp_large/metadata.json": "600173ba95a1dc314e46e0320894dd67466fe3f90c92caeddb75a4662c540bf3",
+        "artifacts/optimization/mlp_large/metrics.json": "b55d115abf51c666ae9a5ed89a110d6ba97a470ab51b285779a7781d6a0edd2d",
+        "artifacts/optimization/mlp_large/model/metadata.json": "32dbed77b5d99f315299ccba2b471f0d7333b1582c13b363674d6cc3399b47fc",
+        "artifacts/optimization/mlp_large/model/model.pt": "1fb2f3b81e62e8e20e3be22d5455a7feade2ff2b8c6ffd1c926522822bb768b9",
+        "artifacts/optimization/mlp_large/model/model_config.json": "f1e051310d01c13a104c7854822f57237260d7cb0521a1ab86860404acaddbd6",
+        "artifacts/optimization/mlp_large/model/preprocessor.joblib": "4e3d1316657691857d89328e3fef912a58b178fcfc4bf22ff61bd9161469270c",
+        "artifacts/optimization/mlp_large/oof_predictions.csv": "9efd60f93a4e0d0f04a6b1b5b73454742ffe4dfb1f8a846ea776d9270eeb0579",
+        "artifacts/optimization/mlp_large/validation_predictions.csv": "ffeeb6900931f7af47e668a4753575f72518ec485bafbe14df80fa4cb33a2d08",
+        "artifacts/optimization/svr/metadata.json": "b35aacee39acea340b7c605c59301e18a2e536fae34d9ef38f05bbca02730270",
+        "artifacts/optimization/svr/metrics.json": "5c06781986d01ebcee96a8645468e45c5b155a22dc1eb1c79f4669c032f937f3",
+        "artifacts/optimization/svr/model/metadata.json": "91c499e1a27e60116883b57c2c9c4e90c6f5c36f1da0422af9db63ca71a4c9dc",
+        "artifacts/optimization/svr/model/model.joblib": "f2cffd4677ed1aab3ba764a806b4551df755d4ae2eda42dac377571a0cee173e",
+        "artifacts/optimization/svr/oof_predictions.csv": "7f51a85ef28367505ecec140ad43f09b9998848f4eb016b1f535cf28ddf26078",
+        "artifacts/optimization/svr/validation_predictions.csv": "829c2cd35a0a3884917a549c157c19c710c5bae2bcb4821816b80dc9d24bd955",
+        "artifacts/optimization/xgboost/metadata.json": "faf677fd669b8920a841000f7c74a3086f36ecfffb8e55714b3e3f855196d0cf",
+        "artifacts/optimization/xgboost/metrics.json": "23564448564b2b4fe0f562ae1218908fbcb6b9da6d567c8536a5abe37b51dc68",
+        "artifacts/optimization/xgboost/model/metadata.json": "5aec60f2b2e7b41c2bb43f9eae71d08cab64fcdf9a768c12fe1adb33947bc237",
+        "artifacts/optimization/xgboost/model/model.joblib": "bdd6190458dffc25c3ec371d97ff61a66677ad4bf614d1206eb85e4cf5e4c33f",
+        "artifacts/optimization/xgboost/oof_predictions.csv": "0031a8ba2f9eafab14b6c0d3fed6ee33936c6fa613eb85532692064991c64099",
+        "artifacts/optimization/xgboost/validation_predictions.csv": "708e4707ec58b095a29ba2fcd5d9e0042e10462aec848a1944d724e0439d3166"
+      }
+    },
+    {
+      "id": "stage10:xgboost:combined",
+      "roles": [
+        "lightweight"
+      ],
+      "family": "tree",
+      "model_name": "xgboost",
+      "feature_set": "combined",
+      "model_dir": "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined",
+      "artifact_files": [
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/metadata.json",
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/metrics.json",
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/model.joblib",
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/oof_predictions.csv",
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/validation_predictions.csv"
+      ],
+      "oof_path": "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/oof_predictions.csv",
+      "validation_path": "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/validation_predictions.csv",
+      "member_oof": [],
+      "validation_mae": 0.7979446812694042,
+      "validation_rmse": 1.1577287459257648,
+      "cv_mae": 0.7910710046789715,
+      "oof_mae": 0.7910613349896224,
+      "group_macro_mae": 0.7980749845346886,
+      "performance": {
+        "fit_time_seconds": 1.9048588275909424,
+        "inference_p95_ms": 0.12654410675168037,
+        "smiles_inference_p95_ms": 1.5821812441572545,
+        "model_size_bytes": 505886
+      },
+      "sha256": {
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/metadata.json": "47d2b3c75447016b2b42b42166c6cda437dea34cc1e230567375ec413d61ee73",
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/metrics.json": "f81e43c132d7c6e0af69551794e56ffad01605ef6900a47e47367a8139adcd6b",
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/model.joblib": "12a024b67b34bd054f3db3347e5f2ffff1b90af50059725624ab08d1d1d5e821",
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/oof_predictions.csv": "2e573b5d58871db6dea49d1627731763be0187c06e8ae6701ee0d19e101e5c3c",
+        "artifacts/classical/tune-2d06f8e11cebd61d/xgboost/combined/validation_predictions.csv": "01405dee8d756423270d2cb9421bdf76e769900ca14794b419f4c2f683c1b574"
+      }
+    },
+    {
+      "id": "stage13:gcn:depth_5",
+      "roles": [
+        "best_gnn"
+      ],
+      "family": "gnn",
+      "model_dir": "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final",
+      "oof_path": "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/oof_predictions.csv",
+      "validation_path": "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/validation_predictions.csv",
+      "artifact_files": [
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/model.pt",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/model_config.json",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/graph_feature_schema.json",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/metadata.json",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/oof_predictions.csv",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/validation_predictions.csv"
+      ],
+      "cv_mae": 0.7898870238597736,
+      "validation_mae": 0.7750063098986169,
+      "validation_rmse": 1.1790033912090618,
+      "group_macro_mae": 0.7748764561137871,
+      "performance": {
+        "fit_time_seconds": 114.47698895900976,
+        "inference_p95_ms": 1.170860102865845,
+        "smiles_inference_p95_ms": 2.224814909277484,
+        "model_size_bytes": 505818
+      },
+      "sha256": {
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/model.pt": "1ba81c18bb81fd57d08f885a05c33f5b069146d9eb4374c09de8df734c78f31c",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/model_config.json": "ed509b641bab261c406e640bdd2cc40a81ee0e650a6277d08b7d5cd355ba1dae",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/graph_feature_schema.json": "395e76748609e51de92590f3e8d7fe5591d8f701dc18c55a0a8f6a41f0381974",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/metadata.json": "c6f44f5d56fdb33926bd19d82d1fb993acc03e432895178e7384b1a23032b924",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/oof_predictions.csv": "3baf483c170f4089bb563b6a85ae5ac849da763047bd33b94f8a908cef96f021",
+        "artifacts/gnn/v1.0-cpu-seed42/gcn/depth_5/final/validation_predictions.csv": "c93ef12ce4bbbde435379de08b5b0f7855beff3e3330b019b62174a2fe578514"
+      }
+    },
+    {
+      "id": "stage13:hybrid:depth_5",
+      "roles": [
+        "hybrid"
+      ],
+      "family": "gnn",
+      "model_dir": "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final",
+      "oof_path": "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/oof_predictions.csv",
+      "validation_path": "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/validation_predictions.csv",
+      "artifact_files": [
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/model.pt",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/model_config.json",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/graph_feature_schema.json",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/metadata.json",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/oof_predictions.csv",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/validation_predictions.csv",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/scaler.joblib"
+      ],
+      "cv_mae": 0.7846240174476976,
+      "validation_mae": 0.8714612701809384,
+      "validation_rmse": 1.25023989075701,
+      "group_macro_mae": 0.8727572778449489,
+      "performance": {
+        "fit_time_seconds": 44.80545275006443,
+        "inference_p95_ms": 1.1623434023931623,
+        "smiles_inference_p95_ms": 3.599137219134718,
+        "model_size_bytes": 544847
+      },
+      "sha256": {
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/model.pt": "37038d91fd4b7db57fed92ac5e92b8c958257657ecfd51b0832fbe97b787ce26",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/model_config.json": "765e3de3359c282439e017fe9636e56d86a3c425b5597b71dce0820d5db274e4",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/graph_feature_schema.json": "395e76748609e51de92590f3e8d7fe5591d8f701dc18c55a0a8f6a41f0381974",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/metadata.json": "86162b555a8735bd46aeeff4a167b3670aa0da81abf8d36c2adb66cbd9901d1d",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/oof_predictions.csv": "ead1da647e5329f24ed90c2555f4f2450038723d8b28ac9380a0d4700a16fd6f",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/validation_predictions.csv": "c2ea633665a0b67bb6d45ae8591ee918cb56955f3f95c9db4e0e339f2dcdd80b",
+        "artifacts/gnn/v1.0-cpu-seed42/hybrid/depth_5/final/scaler.joblib": "4e3d1316657691857d89328e3fef912a58b178fcfc4bf22ff61bd9161469270c"
+      }
+    }
+  ],
+  "primary_metric": "mae",
+  "secondary_metrics": [
+    "rmse",
+    "r2",
+    "median_absolute_error",
+    "mean_bias",
+    "macro_group_mae"
+  ],
+  "bootstrap_resamples": 2000,
+  "confidence_level": 0.95,
+  "bootstrap_unit": "structural_group",
+  "seed": 42,
+  "allow_hyperparameter_changes": false,
+  "allow_test_based_selection": false,
+  "allow_test_evaluation": true,
+  "comparisons": [
+    [
+      "stage12:ensemble_weighted:mixed",
+      "stage12:xgboost:combined"
+    ],
+    [
+      "stage12:ensemble_weighted:mixed",
+      "stage13:gcn:depth_5"
+    ],
+    [
+      "stage12:ensemble_weighted:mixed",
+      "stage11:mlp_large:descriptors"
+    ],
+    [
+      "stage12:ensemble_weighted:mixed",
+      "stage10:dummy_median:dummy"
+    ],
+    [
+      "stage12:ensemble_weighted:mixed",
+      "stage10:esol_refit:esol"
+    ],
+    [
+      "stage12:ensemble_weighted:mixed",
+      "stage13:hybrid:depth_5"
+    ],
+    [
+      "stage12:ensemble_weighted:mixed",
+      "stage10:xgboost:combined"
+    ],
+    [
+      "stage13:gcn:depth_5",
+      "stage11:mlp_large:descriptors"
+    ],
+    [
+      "stage13:hybrid:depth_5",
+      "stage13:gcn:depth_5"
+    ]
+  ],
+  "inputs_sha256": {
+    "configs/hybrid_scaffold_ids.json": "e5c876ca163e4ce4fa591c8a008200842038e734e8f018346a4252ae75521726",
+    "configs/hybrid_scaffold_cv.json": "af1a5e48dfec92f89b2d95f66904db1c327be35cd7e994adfe6dfd7c96ea70dc",
+    "configs/graph_features.json": "395e76748609e51de92590f3e8d7fe5591d8f701dc18c55a0a8f6a41f0381974",
+    "configs/gnn.json": "d16461681655a4225323207ec780bdfef74d937d3b7f4f17b063aeacecd28e67",
+    "configs/optimization.json": "d9a8d3151e6a4f054e024b03f0ae09f5f87d35062a94e56c8ee0b3972629ab33",
+    "data/processed/splits/hybrid_scaffold/manifest.json": "ef6e53e1ae1aa0b890c1ae11dcad39f18af407206028f8852c123caf8e2fd8ac",
+    "data/processed/splits/parent_grouped_random/manifest.json": "2e4cbb7f192d2f30db847070ae8588d15b6a271ea2939a55d7186c472c3bc8cf",
+    "data/processed/graph_manifest.json": "5e2ef3cb07ec8b683cd24c065f8b0cc5d0500bc8e6cae96feafdc7494d39d544",
+    "artifacts/final/graph_leaderboard.csv": "2db3bafd207ff9221bccb36cdc922355c0c6217c571f028f83cbefb80cc1abf3",
+    "artifacts/final/tabular_leaderboard.csv": "e233574e1e2c9f25498270c96437f2169ae704b65caf1fc9913237938a00f2da",
+    "artifacts/final/calibration.json": "3a539c3034ceced83156ce4c76916bf6aaa87cb7f3122bbcc8b1c148eda91c7c"
+  },
+  "random_comparison": {
+    "method": "parent_grouped_random",
+    "candidate": "stage12:xgboost:combined",
+    "training_scope": "train_only",
+    "refit_same_parameters": true
+  }
+}
