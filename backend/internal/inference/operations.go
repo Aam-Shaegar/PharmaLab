@@ -53,19 +53,26 @@ func (c *Client) Batch(ctx context.Context, lease domain.Lease, items []domain.J
 	ctx, cancel := context.WithTimeout(ctx, c.Config.BatchTimeout)
 	defer cancel()
 	request := pb.BatchRequest{RequestId: domain.Trace(ctx), PropertyId: lease.Property, Model: model(&lease.Ref), IncludeUncertainty: true, IncludeSimilarity: true}
+	out := make([]domain.Outcome, 0, len(items))
 	expected := make(map[string]bool, len(items))
 	for _, i := range items {
+		if len(i.Smiles) > 4096 {
+			out = append(out, domain.Outcome{ItemID: i.ID, Error: "INVALID_SMILES"})
+			continue
+		}
 		request.Items = append(request.Items, &pb.BatchItem{ItemId: i.ID, Smiles: i.Smiles})
 		expected[i.ID] = true
+	}
+	if len(request.Items) == 0 {
+		return out, nil
 	}
 	x, e := c.rpc.PredictBatch(ctx, &request)
 	if e != nil {
 		return nil, remote(e)
 	}
-	if len(x.Results) != len(items) {
+	if len(x.Results) != len(request.Items) {
 		return nil, domain.ErrUnavailable
 	}
-	out := make([]domain.Outcome, 0, len(items))
 	for _, row := range x.Results {
 		if !expected[row.ItemId] {
 			return nil, domain.ErrUnavailable

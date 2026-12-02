@@ -13,6 +13,9 @@ import (
 var ErrLeaseLost = errors.New("lease no longer owned")
 
 func (s *Store) Claim(ctx context.Context, ttl time.Duration) (*domain.Lease, error) {
+	if !s.catalogReady.Load() {
+		return nil, nil
+	}
 	v, e := s.Queries.ClaimJob(ctx, ttl.Seconds())
 	if errors.Is(e, pgx.ErrNoRows) {
 		return nil, nil

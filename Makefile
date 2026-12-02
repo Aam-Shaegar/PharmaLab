@@ -1,6 +1,6 @@
 SHELL := /bin/sh
 PYTHON := $(CURDIR)/.venv/bin/python
-UV ?= uv
+UV ?= $(or $(shell command -v uv),$(CURDIR)/.venv/bin/uv)
 TOOLS := $(CURDIR)/.cache/go-tools
 COMPOSE := docker compose
 DEV := $(COMPOSE) -f compose.yaml -f compose.dev.yaml
@@ -45,7 +45,7 @@ frontend-test:
 	cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 
 integration-test:
-	@test -n "$$TEST_DATABASE_URL" || { echo "Set TEST_DATABASE_URL to a dedicated test database"; exit 1; }
+	@test -n "$$TEST_DATABASE_URL" && test -n "$$TEST_ML_GRPC_ADDR" || { echo "Set TEST_DATABASE_URL and TEST_ML_GRPC_ADDR for integration tests"; exit 1; }
 	cd backend && go test -count=1 -race ./...
 	$(PYTHON) -m pytest -q tests/serving
 

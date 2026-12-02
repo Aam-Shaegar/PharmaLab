@@ -41,6 +41,9 @@ func (s *Store) ExistingJob(ctx context.Context, owner, project, kind, key, hash
 func (s *Store) CreateJob(ctx context.Context, owner, project, model, kind, key, hash string, prediction *string, items []domain.ItemInput) (domain.Job, error) {
 	var id string
 	e := s.Transaction(ctx, func(tx pgx.Tx) error {
+		if _, e := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(14001)"); e != nil {
+			return e
+		}
 		var locked string
 		var archived bool
 		if e := tx.QueryRow(ctx, "SELECT u.id,p.archived_at IS NOT NULL FROM users u JOIN projects p ON p.owner_id=u.id WHERE u.id=$1 AND p.id=$2 FOR UPDATE OF u FOR SHARE OF p", owner, project).Scan(&locked, &archived); e != nil {
@@ -59,6 +62,13 @@ func (s *Store) CreateJob(ctx context.Context, owner, project, model, kind, key,
 		}
 		if archived {
 			return domain.ErrConflict
+		}
+		var available bool
+		if e := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM model_versions WHERE id=$1 AND status IN ('AVAILABLE','ACTIVE'))", model).Scan(&available); e != nil {
+			return e
+		}
+		if !available {
+			return domain.ErrMissing
 		}
 		var active int
 		if e = tx.QueryRow(ctx, "SELECT count(*) FROM jobs j JOIN projects p ON p.id=j.project_id WHERE p.owner_id=$1 AND j.status IN ('QUEUED','RUNNING')", owner).Scan(&active); e != nil {

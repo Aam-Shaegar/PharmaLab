@@ -273,7 +273,7 @@ func TestRealInferencePersistenceAndBatchHTTP(t *testing.T) {
 	if saved.Value != v.Value {
 		t.Fatal("persisted value changed")
 	}
-	csv := "id,smiles\ncompound1,CCO\n=example,C1CC\ncompound1,CCO\n"
+	csv := "id,smiles\ncompound1,CCO\n=example,C1CC\ncompound1,CCO\ntoo-long," + strings.Repeat("C", 300<<10) + "\n"
 	var job domain.Job
 	require(t, json.Unmarshal(a.send(t, "POST", path+"/batch-jobs", csv, "text/csv", "job", 202), &job))
 	jpath := "/jobs/" + job.ID
@@ -297,7 +297,7 @@ func TestRealInferencePersistenceAndBatchHTTP(t *testing.T) {
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
-	if job.Status != "COMPLETED" || job.Succeeded != 2 || job.Failed != 1 || job.Progress != 100 {
+	if job.Status != "COMPLETED" || job.Succeeded != 2 || job.Failed != 2 || job.Progress != 100 {
 		t.Fatal(job)
 	}
 	export := a.send(t, "GET", jpath+"/export?format=csv", "", "", "", 200)
@@ -306,7 +306,7 @@ func TestRealInferencePersistenceAndBatchHTTP(t *testing.T) {
 	}
 	var results []domain.JobResult
 	require(t, json.Unmarshal(a.send(t, "GET", jpath+"/export?format=json", "", "", "", 200), &results))
-	if len(results) != 3 || results[0].Value == nil || results[1].Value != nil || results[1].Error == "" || results[2].ModelID != v.Model.ID {
+	if len(results) != 4 || results[3].Error != "INVALID_SMILES" || results[0].Value == nil || results[1].Value != nil || results[1].Error == "" || results[2].ModelID != v.Model.ID {
 		t.Fatal(results)
 	}
 	n := 0
@@ -415,5 +415,46 @@ func TestConcurrentPredictionIdempotencyAndModelDigest(t *testing.T) {
 	require(t, e)
 	if e = s.Activate(ctx, owner, m.Model); !errors.Is(e, domain.ErrMissing) {
 		t.Fatal("unverified release activated")
+	}
+}
+
+func TestCatalogChangePreservesPinnedVersionAndHistory(t *testing.T) {
+	store := database(t)
+	ctx, user, project, original := fixture(t, store)
+	job, err := store.CreateJob(ctx, user, project, original.ID, "BATCH_PREDICTION", "first", "hash", nil, []domain.ItemInput{{Smiles: "C"}})
+	require(t, err)
+	replacement := original.Model
+	replacement.Ref.Version = "2"
+	replacement.Hash = strings.Repeat("b", 64)
+	if err := store.SyncModels(ctx, []domain.Model{replacement}); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal("dropped queued model", err)
+	}
+	_, err = store.CancelJob(ctx, user, job.ID)
+	require(t, err)
+	require(t, store.SyncModels(ctx, []domain.Model{replacement}))
+	active, err := store.Resolve(ctx, replacement.Property, nil)
+	require(t, err)
+	if active.Ref != replacement.Ref {
+		t.Fatal(active.Ref)
+	}
+	if _, err := store.Resolve(ctx, original.Property, &original.Ref); !errors.Is(err, domain.ErrMissing) {
+		t.Fatal(err)
+	}
+	models, err := store.Models(ctx, original.Ref.ID)
+	require(t, err)
+	if len(models) != 2 || models[0].State != "RETIRED" || models[1].State != "ACTIVE" {
+		t.Fatal(models)
+	}
+	historical, err := store.Job(ctx, user, job.ID)
+	require(t, err)
+	if historical.Model != original.Ref {
+		t.Fatal(historical.Model)
+	}
+	original.State = "AVAILABLE"
+	require(t, store.SyncModels(ctx, []domain.Model{original.Model, replacement}))
+	revived, err := store.Resolve(ctx, original.Property, &original.Ref)
+	require(t, err)
+	if revived.State != "AVAILABLE" {
+		t.Fatal(revived.State)
 	}
 }

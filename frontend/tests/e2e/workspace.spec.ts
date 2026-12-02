@@ -24,7 +24,17 @@ test("a researcher creates a project, predicts, exports a batch and signs out", 
     page.getByRole("heading", { name: projectName, exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Analyze", exact: true }).click();
-  await page.getByLabel("SMILES", { exact: true }).fill("C1CC");
+  const input = page.getByLabel("SMILES", { exact: true });
+  const oversized = "C".repeat(4097);
+  await input.fill(oversized);
+  await expect(input).toHaveValue(oversized);
+  await expect(page.getByRole("alert")).toHaveText(
+    "SMILES exceeds the 4096-byte limit.",
+  );
+  await expect(
+    page.getByRole("button", { name: "Run prediction" }),
+  ).toBeDisabled();
+  await input.fill("C1CC");
   await page.getByRole("button", { name: "Run prediction" }).click();
   await expect(page.getByRole("alert").first()).toBeVisible();
   await page.getByLabel("SMILES", { exact: true }).fill("CCO");

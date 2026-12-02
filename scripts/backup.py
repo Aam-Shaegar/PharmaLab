@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -62,6 +63,8 @@ def backup(destination, releases):
             run(command, stdout=stream, cwd=ROOT)
         shutil.copytree(releases, path / "models")
         shutil.copytree(ROOT / "public/research", path / "research")
+        for document in ("research_report.md", "model_cards.md", "dataset.md"):
+            shutil.copy(ROOT / "docs" / document, path / "research" / document)
         shutil.copy(
             ROOT / "src/pharmalab/serving/release_lock.json", path / "release_lock.json"
         )
@@ -89,9 +92,9 @@ def backup(destination, releases):
             and not older.is_symlink()
             and (older / "backup.json").is_file()
         ):
-            stamp = datetime.strptime(older.name.split("-")[1], "%Y%m%dT%H%M%SZ").replace(
-                tzinfo=UTC
-            )
+            stamp = datetime.strptime(
+                older.name.split("-")[1], "%Y%m%dT%H%M%SZ"
+            ).replace(tzinfo=UTC)
             if stamp < now - timedelta(days=14):
                 shutil.rmtree(older)
     print(final)
@@ -114,6 +117,9 @@ def restore(archive):
     ):
         raise ValueError("Use the checkout containing the trusted model release")
     registry = RuntimeModelRegistry(archive / "models")
+    ethanol = float(registry.get_model().predict(["CCO"])[0])
+    if not math.isfinite(ethanol):
+        raise ValueError("Restored model returned a non-finite ethanol prediction")
     name = "pharmalab-restore-" + uuid.uuid4().hex[:12]
     run(
         [
@@ -172,6 +178,7 @@ def restore(archive):
                         a: int(b) for a, b in (line.split(",") for line in counts)
                     },
                     "models_loaded": len(registry.models),
+                    "ethanol_logs": ethanol,
                     "active": registry.active,
                     "seconds": round(time.monotonic() - started, 2),
                 }
@@ -179,6 +186,24 @@ def restore(archive):
         )
     finally:
         run(["docker", "container", "rm", "-fv", name], stdout=subprocess.DEVNULL)
+
+
+def release_volume():
+    if "RELEASE_VOLUME" in os.environ or os.environ.get("PGDATABASE"):
+        return Path(os.getenv("RELEASE_VOLUME", ROOT / "artifacts/releases")).resolve()
+    config = run(
+        ["docker", "compose", "config", "--format", "json", "ml"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+    mounts = json.loads(config.stdout)["services"]["ml"]["volumes"]
+    (source,) = [
+        mount["source"]
+        for mount in mounts
+        if mount["target"] == "/models" and mount["type"] == "bind"
+    ]
+    return Path(source).resolve()
 
 
 def main():
@@ -195,7 +220,7 @@ def main():
             parser.error("Set BACKUP_DIR to a protected backup volume")
         backup(
             Path(os.environ["BACKUP_DIR"]).resolve(),
-            Path(os.getenv("RELEASE_VOLUME", ROOT / "artifacts/releases")).resolve(),
+            release_volume(),
         )
 
 

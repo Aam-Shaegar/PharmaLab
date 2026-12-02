@@ -62,6 +62,25 @@ test("the research dashboard renders published plots, data and accessible naviga
   await expect(
     page.getByRole("heading", { name: "Model leaderboard" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "SMILES P95 (ms)" }),
+  ).toBeVisible();
+  const benchmarks = await page.request.get("/api/v1/research/benchmarks");
+  expect(benchmarks.ok()).toBe(true);
+  const published = await benchmarks.json();
+  for (const model of published.models) {
+    const row = page
+      .getByRole("row")
+      .filter({ has: page.getByText(model.name, { exact: true }) });
+    const latency =
+      model.smiles_p95_ms == null
+        ? "Unavailable"
+        : model.smiles_p95_ms.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          });
+    await expect(row.getByRole("cell").last()).toHaveText(latency);
+  }
   await expect(page.locator(".js-plotly-plot")).toBeVisible();
   const view = page.getByRole("combobox", { name: "View", exact: true });
   for (const name of [

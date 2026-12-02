@@ -7,7 +7,7 @@
 Активна модель, выбранная до раскрытия Test, — ансамбль XGBoost, SVR и MLP. На 998 соединениях независимого структурного разбиения AqSolDB её MAE составила 0,7793 LogS. Для переноса на другие лабораторные условия требуется внешняя проверка.
 
 - [Развёртывание, учётные записи и восстановление](docs/deployment.md)
-- [Архитектура и инженерные решения](docs/architecture.md)
+- [Архитектура и инженерные решения](docs/architecture.md) · [Результаты приёмки платформы](docs/platform_acceptance.md)
 - [Научный отчёт](docs/research_report.md) · [Карточки моделей](docs/model_cards.md) · [Паспорт данных](docs/dataset.md)
 - [Контракт REST API](contracts/openapi/pharmalab.yaml) · [Контракт вычислительного сервиса](contracts/proto/pharmalab/v1/inference.proto)
 

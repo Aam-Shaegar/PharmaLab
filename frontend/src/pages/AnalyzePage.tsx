@@ -53,15 +53,17 @@ function Analysis({ project }: { project: Project }) {
   const client = useQueryClient();
   const [smiles, setSmiles] = useState<string>(location.state?.smiles || "");
   const [checked, setChecked] = useState("");
+  const structure = smiles.trim();
+  const tooLong = new TextEncoder().encode(structure).length > 4096;
   const [editor, setEditor] = useState(false);
   const [chosen, setChosen] = useState("");
   const idempotency = useRef({ payload: "", key: "" });
   const models = useModels();
   const properties = useResource<Page<Property>>("/properties");
   useEffect(() => {
-    const t = setTimeout(() => setChecked(smiles.trim()), 450);
+    const t = setTimeout(() => setChecked(tooLong ? "" : structure), 450);
     return () => clearTimeout(t);
-  }, [smiles]);
+  }, [structure, tooLong]);
   const inspection = useQuery({
     queryKey: ["inspection", checked],
     enabled: !!checked,
@@ -96,21 +98,22 @@ function Analysis({ project }: { project: Project }) {
   });
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (!structure || tooLong) return;
     const model =
       models.data?.items.find((item) => modelKey(item.model) === chosen)
         ?.model || null;
     prediction.mutate({
-      smiles: smiles.trim(),
+      smiles: structure,
       property_id: "aqueous_solubility",
       model,
       include_similarity: true,
       include_uncertainty: true,
     });
   }
-  const inspected = checked === smiles.trim() ? inspection.data : undefined;
+  const inspected = checked === structure ? inspection.data : undefined;
   const result =
     prediction.data &&
-    prediction.variables?.smiles === smiles.trim() &&
+    prediction.variables?.smiles === structure &&
     (chosen === "" || chosen === modelKey(prediction.data.model))
       ? prediction.data
       : undefined;
@@ -135,11 +138,17 @@ function Analysis({ project }: { project: Project }) {
                 rows={3}
                 value={smiles}
                 required
-                maxLength={8192}
+                aria-invalid={tooLong || undefined}
+                aria-describedby={tooLong ? "smiles-length" : undefined}
                 onChange={(e) => setSmiles(e.target.value)}
                 placeholder="Enter a molecular structure, e.g. CCO"
               />
             </label>
+            {tooLong && (
+              <p id="smiles-length" role="alert">
+                SMILES exceeds the 4096-byte limit.
+              </p>
+            )}
             <div className="sample-row">
               <span>Try</span>
               {[
@@ -196,7 +205,7 @@ function Analysis({ project }: { project: Project }) {
             <div className="row-actions">
               <button
                 className="btn primary"
-                disabled={!smiles.trim() || prediction.isPending}
+                disabled={!structure || tooLong || prediction.isPending}
               >
                 <Play size={14} />
                 {prediction.isPending ? "Running…" : "Run prediction"}

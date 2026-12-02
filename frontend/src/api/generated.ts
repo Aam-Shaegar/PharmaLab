@@ -685,6 +685,7 @@ export interface components {
                 test_mae: number;
                 test_rmse: number;
                 test_r2: number;
+                smiles_p95_ms: number | null;
                 interval_low: number;
                 interval_high: number;
             }[];

@@ -60,6 +60,7 @@ def benchmarks():
                 "cv_mae": candidate["cv_mae"],
                 "validation_mae": row.validation_mae,
                 "test_mae": row.mae,
+                "smiles_p95_ms": candidate.get("performance", {}).get("smiles_inference_p95_ms"),
                 "test_rmse": row.rmse,
                 "test_r2": row.r2,
                 "interval_low": interval.ci_lower,

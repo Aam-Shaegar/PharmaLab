@@ -43,10 +43,21 @@ func Run(ctx context.Context, c config.Config) error {
 	go func() { defer close(workersDone); api.Workers.Run(workerCtx) }()
 	defer func() { stopWorkers(); <-workersDone }()
 	go func() {
-		models, e := ml.Models(workerCtx)
-		if e == nil {
-			if e = store.SyncModels(workerCtx, models); e != nil {
-				slog.Warn("catalog_refresh_failed")
+		delay := time.NewTicker(5 * time.Second)
+		defer delay.Stop()
+		for {
+			models, err := ml.Models(workerCtx)
+			if err == nil {
+				err = store.SyncModels(workerCtx, models)
+			}
+			if err == nil {
+				return
+			}
+			slog.Warn("catalog_refresh_failed")
+			select {
+			case <-workerCtx.Done():
+				return
+			case <-delay.C:
 			}
 		}
 	}()

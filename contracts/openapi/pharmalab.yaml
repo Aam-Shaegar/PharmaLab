@@ -1627,6 +1627,8 @@ components:
                 type: number
               test_r2:
                 type: number
+              smiles_p95_ms:
+                type: [number, 'null']
               interval_low:
                 type: number
               interval_high:
@@ -1640,6 +1642,7 @@ components:
             - test_mae
             - test_rmse
             - test_r2
+            - smiles_p95_ms
             - interval_low
             - interval_high
         primary_model:

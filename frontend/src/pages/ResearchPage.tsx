@@ -1,3 +1,4 @@
+import { ModelLeaderboard } from "../components/charts/ModelLeaderboard";
 import { useState } from "react";
 import type { PlotData } from "plotly.js";
 import { ExternalLink } from "lucide-react";
@@ -167,53 +168,10 @@ export default function ResearchPage() {
       <QueryState query={bench}>
         {b && (
           <>
-            <Panel
-              title="Model leaderboard"
-              detail="Independent scaffold test · bootstrap intervals for test MAE"
-            >
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        "Model",
-                        "Representation",
-                        "CV MAE",
-                        "Validation MAE",
-                        "Test MAE",
-                        "Test RMSE",
-                        "Test R²",
-                        "MAE interval",
-                      ].map((s) => (
-                        <th key={s}>{s}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {b.models.map((m) => (
-                      <tr key={m.model_id}>
-                        <td>
-                          <strong>{m.name}</strong>
-                          {m.model_id === b.primary_model && (
-                            <span className="pill">Primary</span>
-                          )}
-                        </td>
-                        <td>{m.representation}</td>
-                        <td>{number(m.cv_mae, 3)}</td>
-                        <td>{number(m.validation_mae, 3)}</td>
-                        <td>{number(m.test_mae, 3)}</td>
-                        <td>{number(m.test_rmse, 3)}</td>
-                        <td>{number(m.test_r2, 3)}</td>
-                        <td>
-                          {number(m.interval_low, 3)}–
-                          {number(m.interval_high, 3)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Panel>
+            <ModelLeaderboard
+              models={b.models}
+              primaryModel={b.primary_model}
+            />
             <ResearchPlots data={b} />
             <div className="split">
               <Panel

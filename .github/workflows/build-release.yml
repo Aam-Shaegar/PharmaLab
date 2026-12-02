@@ -17,7 +17,7 @@ jobs:
       - if: matrix.component == 'ml'
         run: |
           docker run --rm --entrypoint python pharmalab-ml:release -c "from pharmalab.serving import server; from pharmalab.serving.release import build_releases"
-          docker run --rm --entrypoint python pharmalab-ml:release -c "import json; from pharmalab.serving.contracts import TRUST_FILE; m=json.loads(TRUST_FILE.read_bytes())['models']; assert len(m)==8 and sum(x['state']=='ACTIVE' for x in m)==1"
+          docker run --rm -v "$PWD/scripts/check_model_catalog.py:/app/check_catalog.py:ro" --entrypoint python pharmalab-ml:release /app/check_catalog.py
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: images
