@@ -40,3 +40,12 @@ dist/
 /reports/
 /artifacts/
 /catboost_info/
+!.env.example
+/frontend/node_modules/
+/frontend/test-results/
+/frontend/playwright-report/
+*.tsbuildinfo
+/backend/bin/
+/backups/
+/secrets/
+/tests/load/accounts.local.json

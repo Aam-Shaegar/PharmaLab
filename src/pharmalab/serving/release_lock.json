@@ -1,0 +1,61 @@
+{
+  "models": [
+    {
+      "directory": "aqueous-solubility/stage10-dummy-median-dummy/1.0.0",
+      "manifest_sha256": "f6b382964ebeb132a180cd85490131509ceaac88b0497d1bbd02cb5f31c7d7c3",
+      "model_id": "stage10-dummy-median-dummy",
+      "state": "AVAILABLE",
+      "version": "1.0.0"
+    },
+    {
+      "directory": "aqueous-solubility/stage10-esol-refit-esol/1.0.0",
+      "manifest_sha256": "8f527291352ce49afdbc28f28858d0eb3fa2d7564d37f7e77991dc4b8a16e201",
+      "model_id": "stage10-esol-refit-esol",
+      "state": "AVAILABLE",
+      "version": "1.0.0"
+    },
+    {
+      "directory": "aqueous-solubility/stage12-xgboost-combined/1.0.0",
+      "manifest_sha256": "e97a828960e0261848b380b0b4cc3eaeb1d341a1a6b1bfeada16a580eda25a98",
+      "model_id": "stage12-xgboost-combined",
+      "state": "AVAILABLE",
+      "version": "1.0.0"
+    },
+    {
+      "directory": "aqueous-solubility/stage11-mlp-large-descriptors/1.0.0",
+      "manifest_sha256": "3e01bb770c51382dc8bcc4cd33c41d2489851b20578b884cdf3662f0b71252e5",
+      "model_id": "stage11-mlp-large-descriptors",
+      "state": "AVAILABLE",
+      "version": "1.0.0"
+    },
+    {
+      "directory": "aqueous-solubility/stage12-ensemble-weighted-mixed/1.0.0",
+      "manifest_sha256": "115b77c528447b4757c2c1f8f5b4dae25aaeaca2b2656a2913168c548e8056cb",
+      "model_id": "stage12-ensemble-weighted-mixed",
+      "state": "ACTIVE",
+      "version": "1.0.0"
+    },
+    {
+      "directory": "aqueous-solubility/stage10-xgboost-combined/1.0.0",
+      "manifest_sha256": "db13267ff5fc43470e754d7ffb492dc5c12f6696c9f83eba229f97a6c2a8efa7",
+      "model_id": "stage10-xgboost-combined",
+      "state": "AVAILABLE",
+      "version": "1.0.0"
+    },
+    {
+      "directory": "aqueous-solubility/stage13-gcn-depth-5/1.0.0",
+      "manifest_sha256": "367783cea20fb929665828be5cf139c5b82aee36a5561ec24f9ee32537cda8fc",
+      "model_id": "stage13-gcn-depth-5",
+      "state": "AVAILABLE",
+      "version": "1.0.0"
+    },
+    {
+      "directory": "aqueous-solubility/stage13-hybrid-depth-5/1.0.0",
+      "manifest_sha256": "b79a9dad147aa482b68e7960f70d61f55c26edb2a9739c344643dd354be59dcc",
+      "model_id": "stage13-hybrid-depth-5",
+      "state": "AVAILABLE",
+      "version": "1.0.0"
+    }
+  ],
+  "schema_version": "1.0"
+}

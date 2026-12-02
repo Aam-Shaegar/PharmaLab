@@ -1,0 +1,124 @@
+syntax = "proto3";
+
+package pharmalab.v1;
+
+option go_package = "github.com/Aam-Shaegar/PharmaLab/backend/gen/pharmalab/v1;pharmalabv1";
+
+service MolecularInference {
+  rpc InspectMolecule(InspectRequest) returns (InspectResponse);
+  rpc Predict(PredictRequest) returns (PredictResponse);
+  rpc PredictBatch(BatchRequest) returns (BatchResponse);
+  rpc FindSimilar(SimilarityRequest) returns (SimilarityResponse);
+  rpc Explain(ExplainRequest) returns (ExplainResponse);
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+}
+
+message ModelRef {
+  string model_id = 1;
+  string version = 2;
+}
+
+message InspectRequest {
+  string request_id = 1;
+  string smiles = 2;
+}
+
+message InspectResponse {
+  string canonical_smiles = 1;
+  string formula = 2;
+  uint32 atom_count = 3;
+  uint32 fragment_count = 4;
+  int32 formal_charge = 5;
+  map<string, double> descriptors = 6;
+  string structure_svg = 7;
+  bytes structure_png = 8;
+}
+
+message PredictRequest {
+  string request_id = 1;
+  string smiles = 2;
+  string property_id = 3;
+  ModelRef model = 4;
+  bool include_uncertainty = 5;
+  bool include_similarity = 6;
+}
+
+message PredictionInterval {
+  double lower = 1;
+  double upper = 2;
+  double nominal_coverage = 3;
+  string method = 4;
+  bool guaranteed_coverage = 5;
+}
+
+message Applicability {
+  double max_similarity = 1;
+  double mean_top5_similarity = 2;
+  string category = 3;
+}
+
+message PredictResponse {
+  string request_id = 1;
+  string canonical_smiles = 2;
+  string property_id = 3;
+  ModelRef model = 4;
+  double prediction = 5;
+  PredictionInterval interval = 6;
+  repeated string warnings = 7;
+  optional double solubility_mol_l = 8;
+  Applicability applicability = 9;
+  string target = 10;
+  string feature_schema_version = 11;
+  map<string, double> descriptors = 12;
+}
+
+message BatchItem { string item_id = 1; string smiles = 2; }
+message BatchRequest {
+  string request_id = 1;
+  repeated BatchItem items = 2;
+  string property_id = 3;
+  ModelRef model = 4;
+  bool include_uncertainty = 5;
+  bool include_similarity = 6;
+}
+message ItemError { string code = 1; string message = 2; }
+message BatchResult {
+  string item_id = 1;
+  oneof outcome { PredictResponse prediction = 2; ItemError error = 3; }
+}
+message BatchResponse { repeated BatchResult results = 1; }
+
+message SimilarityRequest { string request_id = 1; string smiles = 2; ModelRef model = 3; uint32 limit = 4; }
+message Neighbor {
+  int64 row_id = 1;
+  string smiles = 2;
+  double similarity = 3;
+  double measured_logs = 4;
+}
+message SimilarityResponse { repeated Neighbor neighbors = 1; Applicability applicability = 2; }
+
+message ExplainRequest { string request_id = 1; string smiles = 2; ModelRef model = 3; }
+message Contribution { string feature = 1; double value = 2; }
+message ExplainResponse {
+  string method = 1;
+  repeated Contribution contributions = 2;
+  string interpretation = 3;
+}
+
+message ListModelsRequest {}
+message ModelInfo {
+  ModelRef model = 1;
+  string property_id = 2;
+  string state = 3;
+  map<string, bool> capabilities = 4;
+  map<string, double> evaluation = 5;
+  string feature_schema_version = 6;
+  string runtime = 7;
+  string model_card = 8;
+  string manifest_hash = 9;
+  string algorithm = 10;
+  string representation = 11;
+  uint64 artifact_size_bytes = 12;
+  optional string trained_at = 13;
+}
+message ListModelsResponse { repeated ModelInfo models = 1; }
