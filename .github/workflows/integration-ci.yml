@@ -1,0 +1,60 @@
+name: Integration CI
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18.3-bookworm
+        env:
+          POSTGRES_PASSWORD: local-ci
+          POSTGRES_DB: pharmalab_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:local-ci@127.0.0.1:5432/pharmalab_test
+      DATABASE_URL: postgresql://postgres:local-ci@127.0.0.1:5432/postgres
+      APP_ENV: test
+      TEST_ML_GRPC_ADDR: 127.0.0.1:50051
+      ML_GRPC_ADDR: 127.0.0.1:50051
+      ML_GRPC_ADDRESS: 127.0.0.1:50051
+      PUBLIC_ORIGIN: http://localhost:5173
+      BASE_URL: http://localhost:5173
+      E2E_EMAIL: ci@example.invalid
+      MODEL_RELEASE_DIR: /tmp/ci-releases
+      MODEL_TRUST_FILE: /tmp/ci-trust.json
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 26.3.1
+      - run: python -m pip install uv==0.13.12 && uv sync --locked
+      - run: |
+          .venv/bin/python -m tests.serving.build_fixture --output "$MODEL_RELEASE_DIR" --trust-file "$MODEL_TRUST_FILE"
+          .venv/bin/python -m pharmalab.serving.server > /tmp/ml.log 2>&1 &
+          timeout 90 bash -c 'until .venv/bin/python -m pharmalab.serving.healthcheck; do sleep 1; done'
+          cd backend
+          go build -o /tmp/bin/ ./cmd/...
+          /tmp/bin/migrate
+          PW="$(openssl rand -hex 24)"
+          echo "::add-mask::$PW"
+          echo "E2E_PASSWORD=$PW" >> "$GITHUB_ENV"
+          printf '%s\n' "$PW" | /tmp/bin/admin create -email "$E2E_EMAIL"
+          /tmp/bin/server > /tmp/api.log 2>&1 &
+      - run: make integration-test
+      - run: npm ci --prefix frontend
+      - run: cd frontend && npx playwright install --with-deps chromium
+      - run: |
+          npm run dev --prefix frontend -- --host localhost > /tmp/vite.log 2>&1 &
+          timeout 90 bash -c 'until curl -fsS http://localhost:5173/api/v1/auth/me -o /dev/null || test "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5173/api/v1/auth/me)" = 401; do sleep 1; done'
+          make e2e-test

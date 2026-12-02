@@ -299,10 +299,12 @@ def test_interactive_burst_waits_for_a_free_slot(registry, client, monkeypatch):
 
     active = Barrier(3)
     release = Event()
+    seen = []
     model = registry.get_model().predictor
     original = model.predict
 
     def hold_first_two(molecules):
+        seen.append(molecules[0].canonical)
         if molecules[0].canonical == "CCO":
             active.wait(timeout=3)
             assert release.wait(3)
@@ -317,9 +319,13 @@ def test_interactive_burst_waits_for_a_free_slot(registry, client, monkeypatch):
         active.wait(timeout=3)
         queued = client.Predict.future(pb.PredictRequest(smiles="C"), timeout=2)
         try:
+            with pytest.raises(grpc.RpcError) as expired:
+                client.Predict(pb.PredictRequest(smiles="N"), timeout=0.05)
+            assert expired.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
             with pytest.raises(grpc.FutureTimeoutError):
                 queued.result(timeout=0.1)
         finally:
             release.set()
         for prediction in [*first, queued]:
             assert np.isfinite(prediction.result(timeout=2).prediction)
+        assert "N" not in seen
