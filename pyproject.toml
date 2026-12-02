@@ -34,9 +34,6 @@ dependencies = [
 where = ["src"]
 include = ["pharmalab*"]
 
-[tool.setuptools.package-data]
-"pharmalab.serving" = ["*.json"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
