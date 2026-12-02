@@ -1,0 +1,9 @@
+services:
+  api:
+    environment:
+      APP_ENV: development
+      PUBLIC_ORIGIN: "http://localhost:${DEV_PORT:-8080}"
+  gateway:
+    environment:
+      SITE_ADDRESS: ":80"
+    ports: !override ["127.0.0.1:${DEV_PORT:-8080}:80"]

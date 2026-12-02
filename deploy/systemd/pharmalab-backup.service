@@ -1,0 +1,12 @@
+[Unit]
+Description=Archive PharmaLab database and model releases
+Requires=docker.service
+After=docker.service
+RequiresMountsFor=/var/backups/pharmalab
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/pharmalab
+Environment=BACKUP_DIR=/var/backups/pharmalab
+UMask=0077
+ExecStart=/usr/bin/make backup

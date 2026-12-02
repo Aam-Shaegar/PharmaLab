@@ -1,0 +1,1829 @@
+openapi: 3.1.0
+info:
+  title: PharmaLab
+  version: 1.0.0
+servers:
+- url: /api/v1
+security:
+- session: []
+paths:
+  /auth/login:
+    post:
+      summary: Start a session
+      operationId: postAuthLogin
+      responses:
+        '200':
+          description: Start a session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+  /auth/logout:
+    post:
+      summary: Revoke the current session
+      operationId: postAuthLogout
+      responses:
+        '204':
+          description: Revoke the current session
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+  /auth/me:
+    get:
+      summary: Current session
+      operationId: getAuthMe
+      responses:
+        '200':
+          description: Current session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /projects:
+    get:
+      summary: List owned projects
+      operationId: getProjects
+      responses:
+        '200':
+          description: List owned projects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectPage'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+    post:
+      summary: Create project
+      operationId: postProjects
+      responses:
+        '201':
+          description: Create project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectInput'
+  /projects/{id}:
+    get:
+      summary: Get project
+      operationId: getProjectsId
+      responses:
+        '200':
+          description: Get project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Update project
+      operationId: patchProjectsId
+      responses:
+        '200':
+          description: Update project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectPatch'
+  /projects/{id}/archive:
+    post:
+      summary: Archive project
+      operationId: postProjectsIdArchive
+      responses:
+        '200':
+          description: Archive project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+  /molecules/inspect:
+    post:
+      summary: Inspect a structure
+      operationId: postMoleculesInspect
+      responses:
+        '200':
+          description: Inspect a structure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inspection'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Smiles'
+  /molecules/similar:
+    post:
+      summary: Find training neighbors
+      operationId: postMoleculesSimilar
+      responses:
+        '200':
+          description: Find training neighbors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Similarity'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimilarityInput'
+  /projects/{id}/molecules:
+    post:
+      summary: Save molecule
+      operationId: postProjectsIdMolecules
+      responses:
+        '201':
+          description: Save molecule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Molecule'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveMolecule'
+    get:
+      summary: Project molecules
+      operationId: getProjectsIdMolecules
+      responses:
+        '200':
+          description: Project molecules
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MoleculePage'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: order
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+  /molecules/{id}:
+    get:
+      summary: Get molecule
+      operationId: getMoleculesId
+      responses:
+        '200':
+          description: Get molecule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Molecule'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /molecules/{id}/structure.png:
+    get:
+      summary: Render molecule
+      operationId: getMoleculesIdStructurePng
+      responses:
+        '200':
+          description: Render molecule
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /projects/{id}/predictions:
+    post:
+      summary: Predict aqueous solubility
+      operationId: postProjectsIdPredictions
+      responses:
+        '201':
+          description: Predict aqueous solubility
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prediction'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PredictInput'
+    get:
+      summary: Project history
+      operationId: getProjectsIdPredictions
+      responses:
+        '200':
+          description: Project history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PredictionPage'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: molecule_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: property_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+  /predictions/{id}:
+    get:
+      summary: Get prediction
+      operationId: getPredictionsId
+      responses:
+        '200':
+          description: Get prediction
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prediction'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /predictions/{id}/explanations:
+    post:
+      summary: Queue prediction explanation
+      operationId: postPredictionsIdExplanations
+      responses:
+        '202':
+          description: Queue prediction explanation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Saved explanations
+      operationId: getPredictionsIdExplanations
+      responses:
+        '200':
+          description: Saved explanations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExplanationPage'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /projects/{id}/batch-jobs:
+    post:
+      summary: Queue CSV analysis
+      operationId: postProjectsIdBatchJobs
+      responses:
+        '202':
+          description: Queue CSV analysis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+  /projects/{id}/jobs:
+    get:
+      summary: Project jobs
+      operationId: getProjectsIdJobs
+      responses:
+        '200':
+          description: Project jobs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobPage'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+  /jobs/{id}:
+    get:
+      summary: Job progress
+      operationId: getJobsId
+      responses:
+        '200':
+          description: Job progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /jobs/{id}/cancel:
+    post:
+      summary: Cancel outstanding items
+      operationId: postJobsIdCancel
+      responses:
+        '200':
+          description: Cancel outstanding items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+  /jobs/{id}/results:
+    get:
+      summary: Paginated results
+      operationId: getJobsIdResults
+      responses:
+        '200':
+          description: Paginated results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResultPage'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+  /jobs/{id}/export:
+    get:
+      summary: Export results
+      operationId: getJobsIdExport
+      responses:
+        '200':
+          description: Export results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobResult'
+            text/csv:
+              schema:
+                type: string
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+  /properties:
+    get:
+      summary: Prediction properties
+      operationId: getProperties
+      responses:
+        '200':
+          description: Prediction properties
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyPage'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /models:
+    get:
+      summary: Model catalog
+      operationId: getModels
+      responses:
+        '200':
+          description: Model catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelPage'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /models/{id}/versions:
+    get:
+      summary: Model versions
+      operationId: getModelsIdVersions
+      responses:
+        '200':
+          description: Model versions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelPage'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /models/{id}/versions/{version}:
+    get:
+      summary: Model release
+      operationId: getModelsIdVersionsVersion
+      responses:
+        '200':
+          description: Model release
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+  /admin/models/{id}/versions/{version}/activate:
+    post:
+      summary: Activate loaded release
+      operationId: postAdminModelsIdVersionsVersionActivate
+      responses:
+        '200':
+          description: Activate loaded release
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+  /overview:
+    get:
+      summary: Workspace counts
+      operationId: getOverview
+      responses:
+        '200':
+          description: Workspace counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /research/benchmarks:
+    get:
+      summary: Research benchmarks
+      operationId: getResearchBenchmarks
+      responses:
+        '200':
+          description: Research benchmarks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Benchmarks'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /research/datasets:
+    get:
+      summary: Research datasets
+      operationId: getResearchDatasets
+      responses:
+        '200':
+          description: Research datasets
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Datasets'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: pharmalab_session
+  schemas:
+    ModelRef:
+      type: object
+      properties:
+        model_id:
+          type: string
+        version:
+          type: string
+      required:
+      - model_id
+      - version
+    Interval:
+      type: object
+      properties:
+        lower:
+          type: number
+        upper:
+          type: number
+        nominal_coverage:
+          type: number
+        method:
+          type: string
+        guaranteed_coverage:
+          type: boolean
+      required:
+      - lower
+      - upper
+      - nominal_coverage
+      - method
+      - guaranteed_coverage
+    Applicability:
+      type: object
+      properties:
+        max_similarity:
+          type: number
+        mean_top5_similarity:
+          type: number
+        category:
+          type: string
+      required:
+      - max_similarity
+      - mean_top5_similarity
+      - category
+    Login:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required:
+      - email
+      - password
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          enum:
+          - researcher
+          - admin
+      required:
+      - id
+      - email
+      - role
+    Session:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        csrf_token:
+          type: string
+      required:
+      - user
+      - csrf_token
+    ProjectInput:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+      required:
+      - name
+    ProjectPatch:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+      required: []
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        archived_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - name
+      - description
+      - created_at
+      - archived_at
+    Smiles:
+      type: object
+      properties:
+        smiles:
+          type: string
+      required:
+      - smiles
+    SaveMolecule:
+      type: object
+      properties:
+        smiles:
+          type: string
+        name:
+          type: string
+      required:
+      - smiles
+    PredictInput:
+      type: object
+      properties:
+        smiles:
+          type: string
+        property_id:
+          type: string
+        model:
+          anyOf:
+          - $ref: '#/components/schemas/ModelRef'
+          - type: 'null'
+        include_uncertainty:
+          type: boolean
+        include_similarity:
+          type: boolean
+      required:
+      - smiles
+      - property_id
+    Prediction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        molecule_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        input_smiles:
+          type: string
+        canonical_smiles:
+          type: string
+        prediction:
+          type: number
+        property_id:
+          type: string
+        target:
+          type: string
+        model:
+          $ref: '#/components/schemas/ModelRef'
+        interval:
+          anyOf:
+          - $ref: '#/components/schemas/Interval'
+          - type: 'null'
+        applicability:
+          anyOf:
+          - $ref: '#/components/schemas/Applicability'
+          - type: 'null'
+        feature_schema_version:
+          type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        solubility_mol_l:
+          type:
+          - number
+          - 'null'
+      required:
+      - id
+      - project_id
+      - molecule_id
+      - created_at
+      - input_smiles
+      - canonical_smiles
+      - prediction
+      - property_id
+      - target
+      - model
+      - interval
+      - applicability
+      - feature_schema_version
+      - warnings
+      - solubility_mol_l
+    Inspection:
+      type: object
+      properties:
+        structure_png:
+          type: string
+        canonical_smiles:
+          type: string
+        formula:
+          type: string
+        atom_count:
+          type: integer
+        fragment_count:
+          type: integer
+        formal_charge:
+          type: integer
+        descriptors:
+          type: object
+          additionalProperties:
+            type: number
+        structure_svg:
+          type: string
+      required:
+      - structure_png
+      - canonical_smiles
+      - formula
+      - atom_count
+      - fragment_count
+      - formal_charge
+      - descriptors
+      - structure_svg
+    Molecule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        canonical_smiles:
+          type: string
+        metadata:
+          type: object
+        name:
+          type: string
+        descriptors:
+          type: object
+          additionalProperties:
+            type: number
+        latest_prediction:
+          anyOf:
+          - $ref: '#/components/schemas/Prediction'
+          - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - project_id
+      - canonical_smiles
+      - metadata
+      - name
+      - descriptors
+      - latest_prediction
+      - created_at
+    SimilarityInput:
+      type: object
+      properties:
+        smiles:
+          type: string
+        limit:
+          type: integer
+        model:
+          anyOf:
+          - $ref: '#/components/schemas/ModelRef'
+          - type: 'null'
+      required:
+      - smiles
+    Neighbor:
+      type: object
+      properties:
+        row_id:
+          type: integer
+        smiles:
+          type: string
+        similarity:
+          type: number
+        measured_logs:
+          type: number
+      required:
+      - row_id
+      - smiles
+      - similarity
+      - measured_logs
+    Similarity:
+      type: object
+      properties:
+        neighbors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Neighbor'
+        applicability:
+          $ref: '#/components/schemas/Applicability'
+      required:
+      - neighbors
+      - applicability
+    Contribution:
+      type: object
+      properties:
+        feature:
+          type: string
+        value:
+          type: number
+      required:
+      - feature
+      - value
+    Explanation:
+      type: object
+      properties:
+        method:
+          type: string
+        contributions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contribution'
+        interpretation:
+          type: string
+      required:
+      - method
+      - contributions
+      - interpretation
+    Job:
+      type: object
+      properties:
+        kind:
+          type: string
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        status:
+          enum:
+          - QUEUED
+          - RUNNING
+          - COMPLETED
+          - FAILED
+          - CANCELLED
+        model:
+          $ref: '#/components/schemas/ModelRef'
+        total:
+          type: integer
+        succeeded:
+          type: integer
+        failed:
+          type: integer
+        cancelled:
+          type: integer
+        progress:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - kind
+      - id
+      - project_id
+      - status
+      - model
+      - total
+      - succeeded
+      - failed
+      - cancelled
+      - progress
+      - created_at
+    JobResult:
+      type: object
+      properties:
+        input_id:
+          type: string
+        input_smiles:
+          type: string
+        canonical_smiles:
+          type: string
+        status:
+          type: string
+        property_id:
+          type: string
+        predicted_logs:
+          type:
+          - number
+          - 'null'
+        lower_interval:
+          type:
+          - number
+          - 'null'
+        upper_interval:
+          type:
+          - number
+          - 'null'
+        max_similarity:
+          type:
+          - number
+          - 'null'
+        model_id:
+          type: string
+        model_version:
+          type: string
+        error_code:
+          type: string
+      required:
+      - input_id
+      - input_smiles
+      - canonical_smiles
+      - status
+      - property_id
+      - predicted_logs
+      - lower_interval
+      - upper_interval
+      - max_similarity
+      - model_id
+      - model_version
+      - error_code
+    Model:
+      type: object
+      properties:
+        algorithm:
+          type: string
+        representation:
+          type: string
+        artifact_size_bytes:
+          type: integer
+        trained_at:
+          type:
+          - string
+          - 'null'
+        model:
+          $ref: '#/components/schemas/ModelRef'
+        property_id:
+          type: string
+        state:
+          type: string
+        capabilities:
+          type: object
+          additionalProperties:
+            type: boolean
+        evaluation:
+          type: object
+          additionalProperties:
+            type: number
+        feature_schema_version:
+          type: string
+        runtime:
+          type: string
+        model_card:
+          type: string
+        manifest_hash:
+          type: string
+      required:
+      - algorithm
+      - representation
+      - artifact_size_bytes
+      - trained_at
+      - model
+      - property_id
+      - state
+      - capabilities
+      - evaluation
+      - feature_schema_version
+      - runtime
+      - model_card
+      - manifest_hash
+    Property:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        prediction_type:
+          type: string
+        target_unit:
+          type: string
+      required:
+      - id
+      - name
+      - prediction_type
+      - target_unit
+    ErrorDetail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        request_id:
+          type: string
+          format: uuid
+      required:
+      - code
+      - message
+      - request_id
+    Error:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+      required:
+      - error
+    ProjectPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Project'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
+    MoleculePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Molecule'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
+    PredictionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Prediction'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
+    JobPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Job'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
+    JobResultPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobResult'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
+    ModelPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Model'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
+    ExplanationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Explanation'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
+    PropertyPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Property'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
+    Overview:
+      type: object
+      properties:
+        projects:
+          type: integer
+        molecules:
+          type: integer
+        predictions:
+          type: integer
+        active_jobs:
+          type: integer
+        active_model:
+          anyOf:
+          - $ref: '#/components/schemas/ModelRef'
+          - type: 'null'
+      required:
+      - projects
+      - molecules
+      - predictions
+      - active_jobs
+      - active_model
+    Benchmarks:
+      type: object
+      properties:
+        property_id:
+          type: string
+        unit:
+          type: string
+        models:
+          type: array
+          items:
+            type: object
+            properties:
+              model_id:
+                type: string
+              name:
+                type: string
+              representation:
+                type: string
+              cv_mae:
+                type: number
+              validation_mae:
+                type: number
+              test_mae:
+                type: number
+              test_rmse:
+                type: number
+              test_r2:
+                type: number
+              interval_low:
+                type: number
+              interval_high:
+                type: number
+            required:
+            - model_id
+            - name
+            - representation
+            - cv_mae
+            - validation_mae
+            - test_mae
+            - test_rmse
+            - test_r2
+            - interval_low
+            - interval_high
+        primary_model:
+          type: string
+        calibration:
+          type: object
+          properties:
+            nominal:
+              type: number
+            observed:
+              type: number
+            width:
+              type: number
+            count:
+              type: integer
+          required:
+          - nominal
+          - observed
+          - width
+          - count
+        similarity:
+          type: array
+          items:
+            type: object
+            properties:
+              category:
+                type: string
+              count:
+                type: integer
+              mae:
+                type: number
+            required:
+            - category
+            - count
+            - mae
+        ablations:
+          type: array
+          items:
+            type: object
+            properties:
+              variant:
+                type: string
+              mae:
+                type: number
+              delta_mae:
+                type: number
+            required:
+            - variant
+            - mae
+            - delta_mae
+        learning_curves:
+          type: array
+          items:
+            type: object
+            properties:
+              epoch:
+                type: integer
+              train_online_mae:
+                type: number
+              validation_mae:
+                type: number
+            required:
+            - epoch
+            - train_online_mae
+            - validation_mae
+        parity:
+          type: array
+          items:
+            type: object
+            properties:
+              y_true:
+                type: number
+              y_pred:
+                type: number
+            required:
+            - y_true
+            - y_pred
+        embedding:
+          type: array
+          items:
+            type: object
+            properties:
+              pc1:
+                type: number
+              pc2:
+                type: number
+              log_s:
+                type: number
+            required:
+            - pc1
+            - pc2
+            - log_s
+        pairs:
+          type: array
+          items:
+            type: object
+            properties:
+              model_a:
+                type: string
+              model_b:
+                type: string
+              delta_mae:
+                type: number
+              ci_lower:
+                type: number
+              ci_upper:
+                type: number
+            required:
+            - model_a
+            - model_b
+            - delta_mae
+            - ci_lower
+            - ci_upper
+        importance:
+          type: array
+          items:
+            type: object
+            properties:
+              feature:
+                type: string
+              mean_abs_shap:
+                type: number
+            required:
+            - feature
+            - mean_abs_shap
+      required:
+      - property_id
+      - unit
+      - models
+      - primary_model
+      - calibration
+      - similarity
+      - ablations
+      - learning_curves
+      - parity
+      - embedding
+      - pairs
+      - importance
+    Datasets:
+      type: object
+      properties:
+        datasets:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              version:
+                type: string
+              license:
+                type: string
+              source_url:
+                type: string
+              raw_rows:
+                type: integer
+              retained_rows:
+                type: integer
+              train:
+                type: integer
+              validation:
+                type: integer
+              test:
+                type: integer
+              split:
+                type: string
+              limitations:
+                type: array
+                items:
+                  type: string
+            required:
+            - id
+            - name
+            - version
+            - license
+            - source_url
+            - raw_rows
+            - retained_rows
+            - train
+            - validation
+            - test
+            - split
+            - limitations
+      required:
+      - datasets

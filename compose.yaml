@@ -1,0 +1,122 @@
+name: pharmalab
+x-api: &api
+  image: pharmalab-api:1.0.0
+  build:
+    context: .
+    dockerfile: deploy/docker/backend.Dockerfile
+  environment: &api-env
+    APP_ENV: production
+    HTTP_ADDR: ":8080"
+    TRUST_PROXY_HEADERS: "true"
+    PUBLIC_ORIGIN: "https://${PHARMALAB_DOMAIN:?Set PHARMALAB_DOMAIN}"
+    DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL}"
+    ML_GRPC_ADDR: ml:50051
+    ML_PREDICT_TIMEOUT: ${ML_PREDICT_TIMEOUT:-10s}
+    ML_BATCH_TIMEOUT: ${ML_BATCH_TIMEOUT:-45s}
+    ML_EXPLAIN_TIMEOUT: ${ML_EXPLAIN_TIMEOUT:-60s}
+    JOB_WORKERS: ${JOB_WORKERS:-1}
+    JOB_POLL_INTERVAL: ${JOB_POLL_INTERVAL:-1s}
+    JOB_LEASE_DURATION: ${JOB_LEASE_DURATION:-90s}
+    JOB_HEARTBEAT_INTERVAL: ${JOB_HEARTBEAT_INTERVAL:-10s}
+    JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-3}
+    BATCH_MAX_ROWS: ${BATCH_MAX_ROWS:-10000}
+    BATCH_MAX_FILE_BYTES: ${BATCH_MAX_FILE_BYTES:-10485760}
+    ML_BATCH_SIZE: ${ML_BATCH_SIZE:-32}
+    SESSION_TTL: ${SESSION_TTL:-24h}
+    SESSION_IDLE_TIMEOUT: ${SESSION_IDLE_TIMEOUT:-2h}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+services:
+  postgres:
+    image: postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pharmalab}
+      POSTGRES_USER: ${POSTGRES_USER:-pharmalab}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+    volumes: [database:/var/lib/postgresql]
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 0.5
+  ml:
+    image: pharmalab-ml:1.0.0
+    build:
+      context: .
+      dockerfile: deploy/docker/ml.Dockerfile
+    environment:
+      MODEL_RELEASE_DIR: /models
+      ML_GRPC_ADDRESS: 0.0.0.0:50051
+      ML_METRICS_ADDRESS: 0.0.0.0:9091
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      NUMEXPR_NUM_THREADS: "2"
+    volumes:
+      - type: bind
+        source: ${RELEASE_VOLUME:-./artifacts/releases}
+        target: /models
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [inference]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-m", "pharmalab.serving.healthcheck"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+      start_period: 90s
+    restart: unless-stopped
+    mem_limit: 10g
+    cpus: 2.5
+  migrate:
+    <<: *api
+    command: [migrate]
+    networks: [database]
+    depends_on:
+      postgres: {condition: service_healthy}
+  api:
+    <<: *api
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      ml: {condition: service_healthy}
+    networks: [edge, database, inference]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 0.75
+  gateway:
+    image: pharmalab-gateway:1.0.0
+    build:
+      context: .
+      dockerfile: deploy/docker/frontend.Dockerfile
+    environment:
+      SITE_ADDRESS: "${PHARMALAB_DOMAIN:?Set PHARMALAB_DOMAIN}"
+    ports: ["80:80", "443:443"]
+    networks: [edge]
+    volumes: [caddy_data:/data, caddy_config:/config]
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.25
+networks:
+  edge: {}
+  database: {internal: true}
+  inference: {internal: true}
+volumes:
+  database: {}
+  caddy_data: {}
+  caddy_config: {}
