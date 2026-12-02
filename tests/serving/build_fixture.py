@@ -13,7 +13,7 @@ from pharmalab.serving.release import payload, write
 from pharmalab.split_files import sha256_path
 
 
-def build_fixture(output, trust_file):
+def build_fixture(output, trust_file, trained_at=None):
     output = Path(output)
     key = "ci-regressor"
     relative = Path("aqueous-solubility") / key / VERSION
@@ -63,6 +63,8 @@ def build_fixture(output, trust_file):
         },
         "files": payload(folder),
     }
+    if trained_at is not None:
+        manifest["trained_at"] = trained_at
     write(folder / "manifest.json", manifest)
     trust = {
         "schema_version": "1.0",

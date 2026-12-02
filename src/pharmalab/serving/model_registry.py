@@ -11,6 +11,17 @@ from .model_loader import load_adapter, read, verify_release
 from .predictor import PreparedPredictor
 from .similarity import ReferenceIndex
 
+TRAINING_DATES_BY_MANIFEST = {
+    "f6b382964ebeb132a180cd85490131509ceaac88b0497d1bbd02cb5f31c7d7c3": "2026-11-30",
+    "8f527291352ce49afdbc28f28858d0eb3fa2d7564d37f7e77991dc4b8a16e201": "2026-11-30",
+    "db13267ff5fc43470e754d7ffb492dc5c12f6696c9f83eba229f97a6c2a8efa7": "2026-12-01",
+    "3e01bb770c51382dc8bcc4cd33c41d2489851b20578b884cdf3662f0b71252e5": "2026-12-01",
+    "e97a828960e0261848b380b0b4cc3eaeb1d341a1a6b1bfeada16a580eda25a98": "2026-12-01",
+    "115b77c528447b4757c2c1f8f5b4dae25aaeaca2b2656a2913168c548e8056cb": "2026-12-01",
+    "367783cea20fb929665828be5cf139c5b82aee36a5561ec24f9ee32537cda8fc": "2026-12-02",
+    "b79a9dad147aa482b68e7960f70d61f55c26edb2a9739c344643dd354be59dcc": "2026-12-02",
+}
+
 
 @dataclass(frozen=True)
 class LoadedModel:
@@ -42,6 +53,8 @@ class LoadedModel:
             else m["runtime"],
             "representation": m["feature_set"],
             "artifact_size_bytes": self.artifact_size_bytes,
+            "trained_at": m.get("trained_at")
+            or TRAINING_DATES_BY_MANIFEST.get(self.entry["manifest_sha256"]),
         }
 
 

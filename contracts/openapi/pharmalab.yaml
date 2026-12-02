@@ -1390,9 +1390,15 @@ components:
         artifact_size_bytes:
           type: integer
         trained_at:
-          type:
-          - string
-          - 'null'
+          description: RFC 3339 training completion timestamp, or the calendar date in Europe/Moscow when only the day of fitting or ensemble assembly is known.
+          oneOf:
+          - type: string
+            format: date-time
+            minLength: 20
+          - type: string
+            format: date
+            maxLength: 10
+          - type: 'null'
         model:
           $ref: '#/components/schemas/ModelRef'
         property_id:

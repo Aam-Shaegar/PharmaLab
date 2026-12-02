@@ -10,7 +10,10 @@ import pytest
 from pharmalab.serving.chemistry import Molecule
 from pharmalab.serving.errors import InvalidInput, InvalidRelease, UnknownModel
 from pharmalab.serving.inference_engine import InferenceEngine, prepare
-from pharmalab.serving.model_registry import RuntimeModelRegistry
+from pharmalab.serving.model_registry import (
+    TRAINING_DATES_BY_MANIFEST,
+    RuntimeModelRegistry,
+)
 from pharmalab.serving.server import make_server
 from pharmalab.v1 import inference_pb2 as pb
 from pharmalab.v1 import inference_pb2_grpc as rpc
@@ -18,9 +21,9 @@ from tests.serving.build_fixture import build_fixture
 
 
 @pytest.fixture
-def release(tmp_path):
+def release(tmp_path, request):
     root, trust_file = tmp_path / "releases", tmp_path / "trust.json"
-    folder = build_fixture(root, trust_file)
+    folder = build_fixture(root, trust_file, trained_at=getattr(request, "param", None))
     return root, trust_file, folder
 
 
@@ -117,6 +120,7 @@ def test_catalog_inspect_and_derivatives(client):
     (model,) = client.ListModels(pb.ListModelsRequest(), timeout=3).models
     assert model.state == "ACTIVE" and len(model.manifest_hash) == 64
     assert model.artifact_size_bytes > 0
+    assert not model.HasField("trained_at")
     response = client.InspectMolecule(pb.InspectRequest(smiles="OCC"), timeout=3)
     assert response.canonical_smiles == "CCO"
     assert response.atom_count == 3 and response.formula == "C2H6O"
@@ -132,6 +136,21 @@ def test_catalog_inspect_and_derivatives(client):
         "applicability"
     )
     assert "PREDICTION_INTERVAL_UNAVAILABLE" in prediction.warnings
+
+
+@pytest.mark.parametrize("release", ["2026-12-02T03:12:07+03:00"], indirect=True)
+def test_catalog_preserves_training_timestamp(release, client):
+    (model,) = client.ListModels(pb.ListModelsRequest(), timeout=3).models
+    assert model.trained_at == "2026-12-02T03:12:07+03:00"
+
+
+def test_catalog_resolves_calendar_date_by_verified_manifest(
+    registry, client, monkeypatch
+):
+    digest = registry.get_model().entry["manifest_sha256"]
+    monkeypatch.setitem(TRAINING_DATES_BY_MANIFEST, digest, "2026-12-01")
+    (model,) = client.ListModels(pb.ListModelsRequest(), timeout=3).models
+    assert model.trained_at == "2026-12-01"
 
 
 def test_batch_mixed_items_stable_order(client):
