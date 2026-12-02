@@ -1,0 +1,23 @@
+{
+  "datasets": [
+    {
+      "id": "aqsoldb",
+      "name": "AqSolDB",
+      "version": "1.0",
+      "license": "CC0-1.0",
+      "source_url": "https://doi.org/10.7910/DVN/OVHAW8",
+      "raw_rows": 9982,
+      "retained_rows": 9980,
+      "train": 7984,
+      "validation": 998,
+      "test": 998,
+      "split": "Hybrid scaffold v1.1",
+      "limitations": [
+        "Nine sources combine measurements under different pH and temperature conditions.",
+        "Crystal form and experimental conditions are unavailable for many compounds.",
+        "Two invalid structures were excluded. The split preserves salts and charged forms.",
+        "Evaluation uses a held-out subset of AqSolDB. External validation remains open."
+      ]
+    }
+  ]
+}
